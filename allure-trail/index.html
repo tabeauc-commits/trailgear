@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stratégie d'allure trail</title>
+<meta name="claude:search" content="Outil de stratégie d'allure pour le trail, dans l'esprit d'un PacePro : on charge le GPX d'une course, l'outil découpe le profil en tronçons (plat, faux plat, montée, descente) et donne pour chacun l'allure cible, marche ou course, plafond cardio et rappels manger/boire. Le profil du coureur se règle à la main ou se calibre en important d'anciennes sorties GPX/TCX. Export d'un parcours TCX/GPX avec points d'alerte pour la montre, et d'un tableau CSV.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13212b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#0e171d);--card:light-dark(#fff,#16232b);--ink:light-dark(#13212b,#e8eef1);--mute:light-dark(#5b6b75,#93a5b0);--line:light-dark(#dbe2e6,#26363f);--acc:#ff5a1f;--blue:light-dark(#2f6db3,#6ea4e6);--head:#13212b;
+--c-dr:#1d4f91;--c-d:#3f86d4;--c-dd:#8fc0ee;--c-p:#9aa7af;--c-fp:#f2c230;--c-m:#f08a24;--c-w:#d6332b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:12px}h3{font-size:20px;margin:0 0 8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{display:block;font-size:14px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--head);color:#fff;padding:22px 0 0}
+header h1{font-size:clamp(34px,5vw,52px)}
+header p{margin:6px 0 16px;color:#b9c7cf;max-width:70ch}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{background:transparent;color:#cfdbe1;border:0;border-radius:8px 8px 0 0}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+ <div class="wrap">
+  <h1>Stratégie d'allure trail</h1>
+  <p>Ton profil de coureur + le GPX de la course → une allure cible, marche ou course, un plafond cardio et des rappels manger/boire pour chaque tronçon.</p>
+  <div class="tabs" role="tablist">
+   <button role="tab" data-tab="plan" aria-selected="true">Plan de course</button>
+   <button role="tab" data-tab="ath" aria-selected="false">Profil coureur</button>
+   <button role="tab" data-tab="cal" aria-selected="false">Calibration (sorties)</button>
+   <button role="tab" data-tab="aide" aria-selected="false">Méthode</button>
+  </div>
+ </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:16px 0}
+.bar>div{flex:1 1 160px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font:700 32px/1 "Barlow Condensed",sans-serif}
+.kpi span{font-size:13px;color:var(--mute)}
+#prof{width:100%;height:300px;display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;touch-action:none}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:8px 0}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--card)}
+td.l,th.l{text-align:left}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600;color:#fff}
+.act{font-weight:700}
+.act.w{color:var(--c-w)}.act.r{color:var(--blue)}
+.evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ev{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;padding:8px 10px;font-size:14px}
+.ev.eat{border-left-color:var(--acc)}.ev.rav{border-left-color:#2a9d5c}
+@media(max-width:600px){#segT th:nth-child(n),#segT td:nth-child(n){padding:8px 4px;white-space:normal}#segT{font-size:14px}#segT :is(th,td):is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(9),:nth-child(10),:nth-child(11)){display:none}.tag{font-size:12px;padding:2px 6px;white-space:normal}header p{display:none}}
+.empty{padding:40px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:12px}
+section[hidden]{display:none}
+</style>
+<main class="wrap">
+<section id="tab-plan">
+ <div class="bar">
+  <div><label for="selAth">Coureur</label><select id="selAth"></select></div>
+  <div><label for="selCourse">Course</label><select id="selCourse"></select></div>
+  <div style="flex:0 0 auto"><label>&nbsp;</label><button class="pri" id="btnAddCourse">+ GPX de course</button></div>
+  <div style="flex:0 0 auto"><label>&nbsp;</label><button id="btnDemo">Profil démo</button></div>
+  <input type="file" id="fileCourse" accept=".gpx,.tcx" hidden>
+ </div>
+ <div class="bar">
+  <div><label for="forme">Forme du jour : <b id="formeV">normale</b></label><input type="range" id="forme" min="-10" max="10" step="1" value="0" style="padding:0"></div>
+  <div><label for="minSeg">Tronçon mini (m)</label><input type="number" id="minSeg" value="300" step="50" min="100"></div>
+  <div style="flex:0 1 130px"><label for="startT">Heure départ</label><input id="startT" type="time" value="08:00"></div>
+  <div style="flex:3 1 380px"><label for="ravitos">Ravitos : km + type (L liquide, S solide, C complet) + barrière horaire éventuelle</label><input id="ravitos" placeholder="10 S 11h30 ; 25 C 14h30 ; 34 S 16h00"></div>
+ </div>
+ <div id="planOut"><div class="empty">Charge le GPX d'une course (ou clique « Profil démo ») pour générer le plan.</div></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.hint{font-size:13px;color:var(--mute);margin-top:3px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px;background:var(--card)}
+legend{font:700 20px "Barlow Condensed",sans-serif;padding:0 6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+</style>
+<section id="tab-ath" hidden>
+ <div class="bar">
+  <div><label for="selAth2">Coureur</label><select id="selAth2"></select></div>
+  <div style="flex:0 0 auto"><button id="btnNewAth">+ Nouveau coureur</button></div>
+  <div style="flex:0 0 auto"><button id="btnDelAth">Supprimer</button></div>
+ </div>
+ <form id="athForm" onsubmit="return false">
+  <fieldset><legend>Identité et scores Garmin</legend>
+   <div class="grid">
+    <div><label for="f_name">Nom</label><input id="f_name"></div>
+    <div><label for="f_vo2">VO2max</label><input id="f_vo2" type="number" step="1"></div>
+    <div><label for="f_hill">Score de montée (1–100)</label><input id="f_hill" type="number"></div>
+    <div><label for="f_endu">Score d'endurance</label><input id="f_endu" type="number"></div>
+    <div><label for="f_hrmax">FC max</label><input id="f_hrmax" type="number"></div>
+   </div>
+   <div class="row" style="margin-top:12px"><button id="btnFromScores">Estimer les allures depuis ces scores</button><span class="small">Heuristique de départ : la calibration sur tes sorties est plus fiable.</span></div>
+  </fieldset>
+  <fieldset><legend>Modèle d'allure</legend>
+   <div class="grid">
+    <div><label for="f_flat">Allure plat endurance (min/km)</label><input id="f_flat" placeholder="6:45"><div class="hint">Allure soutenable sur trail long, terrain roulant</div></div>
+    <div><label for="f_climbF">Facteur montée courue</label><input id="f_climbF" type="number" step="0.01"><div class="hint">1,00 = coût Minetti pur ; &gt;1 = plus lent</div></div>
+    <div><label for="f_walkG">Seuil de marche (%)</label><input id="f_walkG" type="number" step="0.5"><div class="hint">Au-dessus : marche active / bâtons</div></div>
+    <div><label for="f_vam">Vitesse ascensionnelle en marche (m/h)</label><input id="f_vam" type="number" step="10"></div>
+    <div><label for="f_descA">Gain en descente roulante</label><input id="f_descA" type="number" step="0.05"><div class="hint">0,5 → -5 % d'allure à -10 % de pente</div></div>
+    <div><label for="f_descB">Freinage descente raide</label><input id="f_descB" type="number" step="0.1"><div class="hint">Ralentissement par % au-delà de -10 %</div></div>
+    <div><label for="f_fat">Dérive fatigue (%/h après 1h30)</label><input id="f_fat" type="number" step="0.5"></div>
+   </div>
+  </fieldset>
+  <fieldset><legend>Cardio</legend>
+   <div class="grid">
+    <div><label for="f_hrFlat">Plafond FC plat / faux plat</label><input id="f_hrFlat" type="number"></div>
+    <div><label for="f_hrClimb">Plafond FC montée</label><input id="f_hrClimb" type="number"></div>
+   </div>
+  </fieldset>
+  <fieldset><legend>Nutrition</legend>
+   <div class="grid">
+    <div><label for="f_carbs">Glucides (g/h)</label><input id="f_carbs" type="number"></div>
+    <div><label for="f_eat">Manger toutes les (min)</label><input id="f_eat" type="number"></div>
+    <div><label for="f_water">Boisson (ml/h)</label><input id="f_water" type="number"></div>
+    <div><label for="f_drink">Boire toutes les (min)</label><input id="f_drink" type="number"></div>
+    <div><label for="f_salt">Sodium (mg/h)</label><input id="f_salt" type="number"></div>
+   </div>
+  </fieldset>
+  <fieldset><legend>Arrêts</legend>
+   <div class="grid">
+    <div><label for="f_ravL">Ravito liquide L (min)</label><input id="f_ravL" type="number" step="0.5"><div class="hint">Remplir les flasques et repartir</div></div>
+    <div><label for="f_ravS">Ravito solide S (min)</label><input id="f_ravS" type="number" step="0.5"><div class="hint">Flasques + grignoter sur place</div></div>
+    <div><label for="f_ravC">Ravito complet C (min)</label><input id="f_ravC" type="number" step="0.5"><div class="hint">Gros ravito : manger assis, sac, vestiaire</div></div>
+    <div><label for="f_pauseH">Pauses imprévues (min/h)</label><input id="f_pauseH" type="number" step="0.5"><div class="hint">Pipi, lacets, photo, bouchon</div></div>
+   </div>
+  </fieldset>
+  <div class="row"><button class="pri" id="btnSaveAth">Enregistrer le profil</button><span class="small" id="athMsg"></span></div>
+ </form>
+</section>
+
+<section id="tab-cal" hidden>
+ <div class="bar">
+  <div><label for="selAth3">Coureur calibré</label><select id="selAth3"></select></div>
+  <div style="flex:0 0 auto"><button class="pri" id="btnAddAct">+ Sorties GPX/TCX (avec temps)</button></div>
+  <input type="file" id="fileAct" accept=".gpx,.tcx" multiple hidden>
+ </div>
+ <p class="small">Exporte tes sorties longues depuis Strava (… → Exporter GPX) ou Garmin Connect (⚙ → Exporter au format TCX/GPX). Chaque sortie est découpée en tronçons de 100 m ; l'outil mesure ton allure réelle par classe de pente et en déduit les paramètres. Seuls les résultats sont gardés, pas la trace.</p>
+ <div id="calOut"></div>
+ <h3 style="margin-top:20px">Allure mesurée par pente (toutes sorties cochées)</h3>
+ <canvas id="calChart" style="width:100%;height:260px;display:block;background:var(--card);border:1px solid var(--line);border-radius:12px"></canvas>
+ <div class="row" style="margin:12px 0"><button class="pri" id="btnApplyCal">Appliquer la calibration au profil</button><span class="small" id="calMsg"></span></div>
+</section>
+
+<section id="tab-aide" hidden>
+ <div class="card" style="max-width:75ch">
+  <h2>Comment l'allure est calculée</h2>
+  <p><b>Montée courue et faux plat.</b> Coût énergétique de la course en pente selon Minetti (2002) : à 10 %, courir coûte environ 1,66 fois le plat. Allure = allure plat × ce ratio × ton facteur montée.</p>
+  <p><b>Marche.</b> Au-delà du seuil de marche, le temps vient de ta vitesse ascensionnelle (m/h) : à 15 % et 600 m/h, 1 km prend 15 min.</p>
+  <p><b>Descente.</b> Jusqu'à -10 % tu gagnes un peu sur le plat (paramètre « gain »), au-delà tu freines (paramètre « freinage ») — c'est la technique et le terrain qui limitent, pas le cardio.</p>
+  <p><b>Fatigue.</b> Après 1h30, chaque heure ralentit l'allure du pourcentage de dérive. Le curseur « forme du jour » décale tout de ±10 %.</p>
+  <p><b>Arrêts et barrières.</b> Chaque ravito de la course se note « km type BH », par ex. « 25 C 14h30 » : L liquide, S solide, C complet, puis l'heure de la barrière horaire (facultative). Avec l'heure de départ, l'outil donne l'heure de passage et la marge sur chaque barrière. Les durées par type et les pauses imprévues (min par heure de course) se règlent dans le profil ; pour Cyril, valeurs tirées des arrêts relevés aux Monédières. Le temps d'arrêt ne fausse pas l'allure affichée des tronçons, et chaque ravito indique combien d'eau emporter jusqu'au suivant.</p>
+  <p><b>Nutrition.</b> Les prises sont placées à intervalle régulier, puis décalées au début d'une portion marchée si l'une tombe à moins de 8 min — on mange mieux en marchant.</p>
+  <p><b>Score d'exécution.</b> Sur 100 : respect des allures (50 pts, écart moyen par tronçon, 0 pt à 25 % d'écart), respect des plafonds FC (35 pts, crédit partiel jusqu'à 15 bpm au-dessus), gestion de fin de sortie (15 pts, pleine note sous 3 % de dérive sur le plat). Les tronçons anormaux sont exclus.</p>
+  <p><b>Analyse après la sortie.</b> Dans le plan, « + Sortie réalisée » charge ton TCX/GPX : le plan est rejoué sur ta trace réelle (pour que la distance et le dénivelé soient comparables), puis l'outil donne l'écart par tronçon et par terrain, le cardio face aux plafonds, la dérive de fin de sortie, les auto-pauses détectées, et une calibration de la sortie que tu peux ajouter au profil.</p>
+  <p><b>Montre.</b> L'export TCX contient la trace et des points de parcours (« MARCHE 14:00 », « COURS 6:45 », « MANGE 30g »…). Importé comme parcours dans Garmin Connect et envoyé à la montre, chaque point déclenche une alerte à l'approche pendant la navigation. Garmin coupe les noms à ~15 caractères ; l'import des points dépend du modèle de montre : teste sur une sortie avant la course.</p>
+  <p class="small">Le profil « Cyril » est calibré sur le TCX du Monédières Trail (25/04/26 : 30,4 km, 4h18 en mouvement) ; VO2max Garmin 48 et zones FC Strava. Les repères J-30 et Druides restent dans la liste, décochés. Ce sont des repères de tendance, à recalibrer avec tes propres exports.</p>
+ </div>
+</section>
+</main>
+
+<style>
+footer{margin:40px 0 0;padding:18px 0;background:var(--head);color:#b9c7cf;font-size:13px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:min(760px,94vw);width:100%}
+dialog textarea{min-height:240px;font:13px/1.4 ui-monospace,monospace}
+</style>
+<footer><div class="wrap">Estimation de tendance, pas une prescription : un jour sans ou une grande forme décalera tout. Données gardées uniquement dans ce navigateur.</div></footer>
+<dialog id="dlg"><h3 id="dlgT">Export</h3><p class="small">Téléchargement indisponible ici : copie le contenu et colle-le dans un fichier.</p><textarea id="dlgTx" readonly></textarea><div class="row" style="margin-top:10px"><button class="pri" id="dlgCopy">Copier</button><button id="dlgClose">Fermer</button></div></dialog>
+
+<script>
+{
+/* ---------- utilitaires ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtP=s=>{if(!isFinite(s))return'–';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const clk=s=>{s=((Math.round(s/60)%1440)+1440)%1440;return Math.floor(s/60)+'h'+String(s%60).padStart(2,'0')};
+const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+'h'+String(m).padStart(2,'0')};
+const parseP=v=>{v=String(v).trim().replace(',','.');if(v.includes(':')){const[a,b]=v.split(':');return(+a)*60+(+b)}const x=parseFloat(v);return isFinite(x)?Math.round(x*60):NaN};
+const num=v=>parseFloat(String(v).replace(',','.'));
+const median=a=>{if(!a.length)return NaN;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const probe=document.createElement('span');probe.hidden=true;document.body.appendChild(probe);
+const col=v=>{probe.style.color=v.startsWith('--')?`var(${v})`:v;return getComputedStyle(probe).color};
+
+/* ---------- stockage ---------- */
+const KEY='trailPace.v1';
+let S;
+const seed=()=>({v:1,ath:[{id:'cyril',name:'Cyril',vo2:48,hill:'',endu:'',hrmax:193,flat:405,climbF:1.0,walkG:12,vam:600,descA:0.45,descB:2.5,fat:3,hrFlat:150,hrClimb:150,carbs:60,eat:30,water:500,drink:15,salt:400,ravL:1.5,ravS:3,ravC:6,pauseH:1,
+ cal:[{id:'s1',name:'J-30 sortie longue (12/09/26) – repère',date:'2026-09-12',dist:40.9,dplus:1737,dur:24068,flat:405,climbF:1.0,vam:640,descA:0.45,descB:2.4,fat:2,hrClimb:138,hrFlat:128,on:true,bins:null},
+      {id:'s2',name:'Trail des Druides (10/10/26) – repère',date:'2026-10-10',dist:49.7,dplus:2035,dur:28526,flat:400,climbF:1.05,vam:600,descA:0.5,descB:2.6,fat:3.5,hrClimb:160,hrFlat:155,on:true,bins:null}]}],
+ courses:[],cur:{ath:'cyril',course:null},opt:{forme:0,minSeg:400,ravitos:'',ravStop:3}});
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.ath)S=seed();
+// v2 : profil Cyril calibré sur le Monédières Trail (avril 2026)
+const MON={id:"mon26",name:"Monédières Trail (25/04/26) – TCX Garmin",date:"2026-04-25",dist:30.4,dplus:1094,dur:16513,flat:380,moving:15503,climbF:0.99,vam:603,descA:0.44,descB:1.77,fat:6,hrClimb:163,hrFlat:161,on:true,bins:{"-18":600,"-14":380,"-12":379,"-10":380,"-8":351,"-6":353,"-4":368,"-2":380,"0":382,"2":398,"4":486,"6":604,"8":612,"10":674,"12":772,"14":835,"16":894,"22":1193,"24":1162}};
+const CYR={flat:380,climbF:0.99,vam:603,descA:0.44,descB:1.77,fat:6};
+if((S.v||1)<2){const c=S.ath.find(a=>a.id==='cyril');if(c){if(!c.cal.some(x=>x.id==='mon26'))c.cal.unshift({...MON});c.cal.forEach(x=>{if(x.id==='s1'||x.id==='s2')x.on=false});Object.assign(c,CYR)}S.v=2}
+if(S.v<3){for(const a of S.ath){a.ravL??=1.5;a.ravS??=3;a.ravC??=6;a.pauseH??=1}const cc=S.courses.find(c=>c.id===S.cur.course);if(cc&&S.opt.ravitos&&!cc.rav)cc.rav=S.opt.ravitos;S.v=3}
+if(S.v<4){const c=S.ath.find(a=>a.id==='cyril');if(c){if(!c.cal.some(x=>x.id==='slp1912'))c.cal.unshift({id:"slp1912",name:"Sortie longue Saint-Pantaléon (19/12/26) – pluie, descente glissante exclue",date:"2026-12-19",dist:24.2,dplus:505,dur:10152,flat:376,moving:10152,climbF:0.88,vam:664,descA:0.44,descB:1.77,fat:0,hrClimb:161,hrFlat:154,on:true,bins:{"-10":345,"-8":353,"-6":352,"-4":457,"-2":373,"0":380,"2":401,"4":423,"6":449,"8":480,"10":534,"12":669}});Object.assign(c,{climbF:0.92,fat:4})}S.v=4}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const ath=()=>S.ath.find(a=>a.id===S.cur.ath)||S.ath[0];
+const course=()=>S.courses.find(c=>c.id===S.cur.course);
+const RS=new Map();const rsOf=c=>{if(!RS.has(c.id))RS.set(c.id,resample(c.pts));return RS.get(c.id)};
+
+/* ---------- lecture GPX / TCX ---------- */
+const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function parseTrack(txt){
+ const doc=new DOMParser().parseFromString(txt,'application/xml');
+ const name=(doc.querySelector('trk>name,rte>name,Course>Name,Activity>Id,metadata>name')||{}).textContent||'';
+ let pts=[];
+ const tp=doc.getElementsByTagName('Trackpoint');
+ if(tp.length){for(const p of tp){const g=t=>{const e=p.getElementsByTagName(t)[0];return e?e.textContent:null};
+   const la=g('LatitudeDegrees');if(la==null)continue;
+   const hr=p.getElementsByTagName('HeartRateBpm')[0];
+   pts.push({lat:+la,lon:+g('LongitudeDegrees'),e:g('AltitudeMeters')!=null?+g('AltitudeMeters'):NaN,t:g('Time')?Date.parse(g('Time'))/1000:NaN,hr:hr?+hr.textContent:NaN})}}
+ else{let list=doc.getElementsByTagName('trkpt');if(!list.length)list=doc.getElementsByTagName('rtept');
+  for(const p of list){const g=t=>{const e=p.getElementsByTagName(t)[0];return e?e.textContent:null};
+   let hr=NaN;for(const e of p.getElementsByTagName('*'))if(/(^|:)hr$/i.test(e.tagName)){hr=+e.textContent;break}
+   pts.push({lat:+p.getAttribute('lat'),lon:+p.getAttribute('lon'),e:g('ele')!=null?+g('ele'):NaN,t:g('time')?Date.parse(g('time'))/1000:NaN,hr})}}
+ if(pts.length<10)throw new Error('Trace vide ou illisible');
+ let d=0;pts[0].d=0;for(let i=1;i<pts.length;i++){d+=hav(pts[i-1],pts[i]);pts[i].d=d}
+ // altitude manquante → interpolée
+ let last=pts.find(p=>isFinite(p.e));if(!last)throw new Error('Pas d\'altitude dans la trace');
+ for(const p of pts){if(isFinite(p.e))last=p;else p.e=last.e}
+ return{name:name.trim(),pts}}
+// rééchantillonnage tous les step m + lissage altitude
+function resample(pts,step=20){
+ const out=[];let j=0;const D=pts[pts.length-1].d;
+ for(let d=0;d<=D;d+=step){while(j<pts.length-2&&pts[j+1].d<d)j++;const a=pts[j],b=pts[j+1],f=b.d>a.d?(d-a.d)/(b.d-a.d):0;
+  const L=(x,y)=>isFinite(x)&&isFinite(y)?x+(y-x)*f:NaN;
+  out.push({d,e:L(a.e,b.e),t:L(a.t,b.t),hr:L(a.hr,b.hr),lat:L(a.lat,b.lat),lon:L(a.lon,b.lon)})}
+ const k=2,sm=out.map((p,i)=>{let s=0,n=0;for(let q=Math.max(0,i-k);q<=Math.min(out.length-1,i+k);q++){s+=out[q].e;n++}return s/n});
+ out.forEach((p,i)=>p.es=sm[i]);
+ for(let i=0;i<out.length;i++){const a=out[Math.max(0,i-2)],b=out[Math.min(out.length-1,i+2)];out[i].g=b.d>a.d?(b.es-a.es)/(b.d-a.d):0}
+ return out}
+
+/* ---------- modèle d'allure ---------- */
+const cost=i=>155.4*i**5-30.4*i**4-43.3*i**3+46.3*i**2+19.5*i+3.6; // Minetti J/kg/m
+const C0=cost(0);
+function paceAt(g,A){ // s/km, coureur frais
+ g=Math.max(-0.45,Math.min(0.45,g));
+ if(g>=A.walkG/100){return Math.max(1000*g*3600/A.vam,540)}
+ if(g>=0){const cf=1+(A.climbF-1)*Math.min(1,g/0.06);return A.flat*cost(g)/C0*cf}
+ const ag=-g;let m=ag<=0.10?1-A.descA*ag:1-A.descA*0.10+A.descB*(ag-0.10);
+ return A.flat*Math.max(0.85,m)}
+const CLS=[
+ {k:'dr',n:'Descente raide',c:'var(--c-dr)',t:g=>g<=-12},
+ {k:'d',n:'Descente',c:'var(--c-d)',t:g=>g<=-6},
+ {k:'dd',n:'Faux plat desc.',c:'var(--c-dd)',t:g=>g<=-2},
+ {k:'p',n:'Plat',c:'var(--c-p)',t:g=>g<2},
+ {k:'fp',n:'Faux plat mont.',c:'var(--c-fp)',t:g=>g<6},
+ {k:'m',n:'Montée courue',c:'var(--c-m)',t:(g,w)=>g<w},
+ {k:'w',n:'Montée marchée',c:'var(--c-w)',t:()=>true}];
+const clsOf=(g,w)=>CLS.find(c=>c.t(g,w));
+
+/* ---------- découpage course ---------- */
+function segment(rs,A,minLen){
+ const w=A.walkG,ch=[];
+ for(let i=0;i<rs.length-1;i+=5){const j=Math.min(rs.length-1,i+5);ch.push({a:i,b:j})}
+ const gr=s=>{const L=rs[s.b].d-rs[s.a].d;return L>0?(rs[s.b].es-rs[s.a].es)/L*100:0};
+ let segs=ch.map(s=>({...s,k:clsOf(gr(s),w).k}));
+ const merge=()=>{const o=[];for(const s of segs){const l=o[o.length-1];if(l&&l.k===s.k)l.b=s.b;else o.push({...s})}segs=o};
+ merge();
+ for(let guard=0;guard<2000;guard++){
+  let mi=-1,ml=Infinity;segs.forEach((s,i)=>{const L=rs[s.b].d-rs[s.a].d;if(L<minLen&&L<ml){ml=L;mi=i}});
+  if(mi<0||segs.length<2)break;
+  const s=segs[mi],g=gr(s),p=segs[mi-1],n=segs[mi+1];
+  let t;if(!p)t=n;else if(!n)t=p;else t=Math.abs(gr(p)-g)<=Math.abs(gr(n)-g)?p:n;
+  t.a=Math.min(t.a,s.a);t.b=Math.max(t.b,s.b);segs.splice(mi,1);t.k=clsOf(gr(t),w).k;merge()}
+ return segs.map(s=>({...s,g:gr(s)}))}
+
+function buildPlan(rs,A,opt){
+ const forme=1-opt.forme/100;
+ const segs=segment(rs,A,opt.minSeg);
+ const RT={L:['Liquide',A.ravL],S:['Solide',A.ravS],C:['Complet',A.ravC]};
+ const rav=String(opt.ravitos||'').split(/[;\n]+/).map(v=>{const m=v.trim().match(/^([\d.,]+)\s*(km)?\s*([lscLSC](?![\d]))?\s*(?:bh\s*)?(\d{1,2})?(?:[h:](\d{2})?)?/i);if(!m)return null;const k=(m[3]||'S').toUpperCase(),bh=m[4]!=null?(+m[4])*3600+(+(m[5]||0))*60:null;return{d:num(m[1])*1000,k,n:RT[k][0],min:+RT[k][1]||0,bh}}).filter(r=>r&&isFinite(r.d)).sort((a,b)=>a.d-b.d);
+ const tArr=new Float64Array(rs.length),sArr=new Float64Array(rs.length);let t=0,ri=0,stop=0,ravT=0;
+ for(let i=1;i<rs.length;i++){
+  const dd=rs[i].d-rs[i-1].d,g=(rs[i].es-rs[i-1].es)/dd;
+  const h=t/3600,fat=1+A.fat/100*Math.max(0,h-1.5);
+  const run=paceAt(g,A)*dd/1000*fat*forme,pz=run*(+A.pauseH||0)/60;t+=run+pz;stop+=pz;
+  while(ri<rav.length&&rav[ri].d<=rs[i].d){rav[ri].t=t;t+=rav[ri].min*60;stop+=rav[ri].min*60;ravT+=rav[ri].min*60;ri++}
+  tArr[i]=t;sArr[i]=stop}
+ const out=segs.map((s,ix)=>{
+  const a=rs[s.a],b=rs[s.b],L=b.d-a.d;let up=0,dn=0,walk=0;
+  for(let i=s.a+1;i<=s.b;i++){const de=rs[i].es-rs[i-1].es;if(de>0)up+=de;else dn-=de;if(de/(rs[i].d-rs[i-1].d)>=A.walkG/100)walk+=rs[i].d-rs[i-1].d}
+  const dt=tArr[s.b]-tArr[s.a],k=s.k;
+  const isW=k==='w'||walk>L*0.5,wm=!isW&&walk>=60?Math.round(walk/10)*10:0;
+  const hr=k==='w'||k==='m'?'< '+A.hrClimb:k==='p'||k==='fp'?'< '+A.hrFlat:'relâché';
+  const st=sArr[s.b]-sArr[s.a];
+  return{ix,d0:a.d,d1:b.d,L,g:s.g,k,up,dn,dt,st,pace:(dt-st)/(L/1000),t0:tArr[s.a],t1:tArr[s.b],act:isW?'MARCHE':'COURS',wm,hr,vam:s.g>3?up/((dt-(sArr[s.b]-sArr[s.a]))/3600):0}});
+ // nutrition
+ const ev=[],T=tArr[rs.length-1];
+ const posAt=tt=>{let lo=0,hi=rs.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tArr[m]<tt)lo=m;else hi=m}return lo};
+ const walks=out.filter(s=>s.act==='MARCHE');
+ for(let tt=A.eat*60;tt<T-300;tt+=A.eat*60){
+  let x=tt,moved=false;const w=walks.find(s=>Math.abs(s.t0+60-tt)<=480);if(w){x=w.t0+60;moved=true}
+  ev.push({type:'eat',t:x,i:posAt(x),txt:`Manger ${Math.round(A.carbs*A.eat/60)} g glucides`+(moved?' (début de montée marchée)':'')})}
+ for(let tt=A.drink*60;tt<T-120;tt+=A.drink*60){if(ev.some(e=>e.type==='eat'&&Math.abs(e.t-tt)<120)||rav.some(r=>r.t!=null&&Math.abs(r.t-tt)<300))continue;ev.push({type:'drink',t:tt,i:posAt(tt),txt:`Boire ~${Math.round(A.water*A.drink/60)} ml`})}
+ rav.forEach((r,j)=>{const i=Math.min(rs.length-1,Math.round(r.d/20)),nx=rav[j+1],tn=(nx&&nx.t!=null?nx.t:tArr[rs.length-1])-(r.t+r.min*60),ml=Math.round(A.water*tn/3600/50)*50;
+  const arr=r.t??tArr[i];r.mg=r.bh!=null&&opt.start!=null?r.bh-(opt.start+arr):null;
+  ev.push({type:'rav',t:arr,i,txt:`Ravito ${r.n.toLowerCase()} · ${r.min} min`+(r.mg!=null?` · BH ${clk(r.bh)} → marge ${r.mg<0?'DÉPASSÉE ':''}${fmtT(Math.abs(r.mg))}`:'')+` — repartir avec ~${ml} ml (${fmtT(tn)} jusqu'au ${nx?'prochain':'final'})`+(r.k!=='L'?', manger solide':'')})});
+ {const t1=rav.length&&rav[0].t!=null?rav[0].t:tArr[rs.length-1];ev.push({type:'rav',t:0,i:0,txt:`Départ — partir avec ~${Math.round(A.water*t1/3600/50)*50} ml (${fmtT(t1)} jusqu'au ${rav.length?'1er ravito':'final'})`})}
+ ev.sort((a,b)=>a.t-b.t);ev.forEach(e=>e.d=rs[e.i].d);
+ let up=0,dn=0,walkT=0,walkD=0;for(let i=1;i<rs.length;i++){const dd=rs[i].d-rs[i-1].d,de=rs[i].es-rs[i-1].es;if(de>0)up+=de;else dn-=de;if(de/dd>=A.walkG/100){walkD+=dd;walkT+=tArr[i]-tArr[i-1]-(sArr[i]-sArr[i-1])}}
+ return{ravT,pauseT:stop-ravT,walkT,walkD,segs:out,ev,T,dist:rs[rs.length-1].d,up,dn,tArr,rav}}
+
+/* ---------- rendu du plan ---------- */
+let plan=null;
+function renderPlan(){
+ const c=course(),A=ath(),el=$('#planOut');
+ if(!c){el.innerHTML='<div class="empty">Charge le GPX d\'une course (ou clique « Profil démo ») pour générer le plan.</div>';plan=null;return}
+ const st=(c.start||'08:00').split(':');plan=buildPlan(rsOf(c),A,{...S.opt,ravitos:c.rav||'',start:(+st[0])*3600+(+st[1]||0)*60});plan.start=(+st[0])*3600+(+st[1]||0)*60;
+ const P=plan,lo=P.T*0.94,hi=P.T*1.08,walkT=P.walkT;
+ const nEat=P.ev.filter(e=>e.type==='eat').length;
+ el.innerHTML=`
+ <div class="kpis">
+  <div class="kpi"><span>Temps visé</span><b>${fmtT(P.T)}</b><span>en mouvement ${fmtT(P.T-P.ravT-P.pauseT)} · fourchette ${fmtT(lo)} – ${fmtT(hi)}</span></div>
+  <div class="kpi"><span>Distance</span><b>${(P.dist/1000).toFixed(1)} km</b><span>${Math.round(P.up)} m D+ / ${Math.round(P.dn)} m D-</span></div>
+  <div class="kpi"><span>Allure moyenne</span><b>${fmtP(P.T/(P.dist/1000))}</b><span>min/km</span></div>
+  <div class="kpi"><span>Temps marché</span><b>${Math.round(walkT/P.T*100)} %</b><span>${fmtT(walkT)} · ${(P.walkD/1000).toFixed(1)} km au-dessus de ${A.walkG} %</span></div>
+  ${(()=>{const m=P.rav.filter(r=>r.mg!=null);if(!m.length)return'';const w=m.reduce((a,b)=>a.mg<b.mg?a:b);return`<div class="kpi"><span>Marge mini barrières</span><b style="color:${w.mg<1800?'var(--c-w)':'inherit'}">${w.mg<0?'-':''}${fmtT(Math.abs(w.mg))}</b><span>au km ${(w.d/1000).toFixed(0)} (BH ${clk(w.bh)}) · arrivée ${clk(P.start+P.T)}</span></div>`})()}
+  <div class="kpi"><span>Arrêts prévus</span><b>${Math.round((P.ravT+P.pauseT)/60)} min</b><span>${P.rav.length} ravito${P.rav.length>1?'s':''} ${Math.round(P.ravT/60)} min · imprévus ${Math.round(P.pauseT/60)} min</span></div>
+  <div class="kpi"><span>Nutrition</span><b>${Math.round(A.carbs*P.T/3600)} g</b><span>${nEat} prises · ${(A.water*P.T/3600/1000).toFixed(1)} L à boire</span></div>
+ </div>
+ <canvas id="prof" aria-label="Profil altimétrique coloré par type de tronçon"></canvas>
+ <div class="leg">${CLS.map(c=>`<span><i style="background:${c.c}"></i>${c.n}</span>`).join('')}<span><i style="background:var(--ink);height:3px"></i>allure cible</span></div>
+ <div class="row" style="margin:12px 0">
+  <button class="pri" id="xTcx">Parcours montre (.tcx)</button><button id="xGpx">Parcours + alertes (.gpx)</button><button id="xCsv">Tableau (.csv)</button><button id="xBand">Bande d'allure (texte)</button>
+ </div>
+ <div class="row small" style="margin:-4px 0 12px;gap:16px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xEat" style="width:20px;min-height:20px" ${S.opt.xEat!==false?'checked':''}> alertes manger sur la montre</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xDrink" style="width:20px;min-height:20px" ${S.opt.xDrink!==false?'checked':''}> alertes boire</label></div>
+ <h2>Tronçons</h2>
+ <div class="scroll" style="max-height:70vh;border:1px solid var(--line);border-radius:12px">
+ <table id="segT"><thead><tr><th>#</th><th class="l">Km</th><th class="l">Type</th><th>Long.</th><th>Pente</th><th>D+/D-</th><th class="l">Consigne</th><th>Allure</th><th>VAM</th><th>FC</th><th>Durée</th><th>Passage</th></tr></thead><tbody>
+ ${P.segs.map(s=>{const c=CLS.find(x=>x.k===s.k);return`<tr><td>${s.ix+1}</td><td class="l">${(s.d0/1000).toFixed(1)} → ${(s.d1/1000).toFixed(1)}</td><td class="l"><span class="tag" style="background:${c.c};color:${s.k==='fp'||s.k==='dd'||s.k==='p'?'#13212b':'#fff'}">${c.n}</span></td><td>${(s.L/1000).toFixed(2)} km</td><td>${s.g>0?'+':''}${s.g.toFixed(1)} %</td><td>${Math.round(s.up)}/${Math.round(s.dn)}</td><td class="l act ${s.act==='MARCHE'?'w':'r'}">${s.act}${s.wm?'<br><span class="small">~'+s.wm+' m marche</span>':''}</td><td><b>${fmtP(s.pace)}</b></td><td>${s.vam>50?Math.round(s.vam):''}</td><td>${s.hr}</td><td>${fmtT(s.dt)}${s.st?'<br><span class="small">dont arrêts '+Math.round(s.st/60)+' min</span>':''}</td><td>${fmtT(s.t1)}<br><span class="small">${clk(P.start+s.t1)}</span></td></tr>`}).join('')}
+ </tbody></table></div>
+ <h2 style="margin-top:24px">Rappels manger / boire / ravitos</h2>
+ <div class="evs">${P.ev.map(e=>`<div class="ev ${e.type}"><b>${clk(P.start+e.t)}</b> (${fmtT(e.t)}) · km ${(e.d/1000).toFixed(1)}<br>${esc(e.txt)}</div>`).join('')}</div>
+ <h2 style="margin-top:28px">Analyse de la sortie réalisée</h2>
+ <p class="small">Charge le TCX (Garmin) ou le GPX de la sortie faite sur ce parcours : l'outil rejoue le plan sur ta trace réelle et montre où tu as été plus rapide ou plus lent, avec le cardio.</p>
+ <div class="row"><button class="pri" id="btnRun">+ Sortie réalisée (TCX/GPX)</button>${c.cmp?'<button id="btnRunDel">Effacer l\'analyse</button>':''}<input type="file" id="fileRun" accept=".tcx,.gpx" hidden></div>
+ <div id="runOut" style="margin-top:12px"></div>`;
+ renderRun(c);
+ $('#btnRun').onclick=()=>$('#fileRun').click();
+ $('#fileRun').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const tr=parseTrack(await readF(f));c.cmp=compareRun(tr,A,{...S.opt,ravitos:c.rav||''},f.name);save();renderPlan()}catch(err){alertBox('Analyse impossible : '+err.message)}e.target.value=''};
+ if($('#btnRunDel'))$('#btnRunDel').onclick=()=>{delete c.cmp;save();renderPlan()};
+ $('#xEat').onchange=e=>{S.opt.xEat=e.target.checked;save()};$('#xDrink').onchange=e=>{S.opt.xDrink=e.target.checked;save()};
+ drawProf();
+ const cvs=$('#prof');new ResizeObserver(drawProf).observe(cvs);
+ $('#xTcx').onclick=()=>exportFile('tcx');$('#xGpx').onclick=()=>exportFile('gpx');$('#xCsv').onclick=()=>exportFile('csv');$('#xBand').onclick=()=>exportFile('band')}
+
+function drawProf(){
+ const cv=$('#prof');if(!cv||!plan)return;const c=course(),rs=rsOf(c);
+ const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+ const pl=44,pr=40,pt=14,pb=26,D=rs[rs.length-1].d;let emin=Infinity,emax=-Infinity;for(const p of rs){emin=Math.min(emin,p.es);emax=Math.max(emax,p.es)}
+ const pad=(emax-emin)*0.1+5;emin-=pad;emax+=pad;
+ const X=d=>pl+(W-pl-pr)*d/D,Y=e=>pt+(H-pt-pb)*(1-(e-emin)/(emax-emin));
+ x.font='12px Barlow,sans-serif';x.fillStyle=col('--mute');x.strokeStyle=col('--line');x.lineWidth=1;
+ const st=D>40000?5000:D>15000?2000:1000;
+ for(let d=0;d<=D;d+=st){x.beginPath();x.moveTo(X(d),pt);x.lineTo(X(d),H-pb);x.stroke();x.fillText((d/1000)+'',X(d)-4,H-8)}
+ x.fillText(Math.round(emax)+' m',2,pt+10);x.fillText(Math.round(emin)+' m',2,H-pb);
+ for(const s of plan.segs){const cc=CLS.find(k=>k.k===s.k).c.match(/--[\w-]+/)[0];x.fillStyle=col(cc);x.beginPath();x.moveTo(X(s.d0),H-pb);
+  const i0=Math.round(s.d0/20),i1=Math.round(s.d1/20);for(let i=i0;i<=i1&&i<rs.length;i++)x.lineTo(X(rs[i].d),Y(rs[i].es));x.lineTo(X(s.d1),H-pb);x.fill()}
+ // allure cible (échelle droite)
+ const ps=plan.segs.map(s=>s.pace),pmin=Math.min(...ps)*0.9,pmax=Math.min(Math.max(...ps),1500)*1.05;
+ const Yp=p=>pt+(H-pt-pb)*((Math.min(p,pmax)-pmin)/(pmax-pmin));
+ x.strokeStyle=col('--ink');x.globalAlpha=0.8;x.lineWidth=1.5;x.beginPath();plan.segs.forEach((s,i)=>{if(!i)x.moveTo(X(s.d0),Yp(s.pace));else x.lineTo(X(s.d0),Yp(s.pace));x.lineTo(X(s.d1),Yp(s.pace))});x.stroke();x.globalAlpha=1;
+ x.fillStyle=col('--ink');x.fillText(fmtP(pmin),W-pr+4,pt+10);x.fillText(fmtP(pmax),W-pr+4,H-pb);
+ for(const r of plan.rav){x.fillStyle='#2a9d5c';x.fillRect(X(r.d)-1.5,pt,3,H-pt-pb)}}
+
+/* ---------- exports ---------- */
+let dl=null;try{window.claude&&claude.use('downloads').then(d=>dl=d).catch(()=>{})}catch(e){}
+async function give(name,text,mime){
+ if(dl){try{await dl.save({filename:name,data:text});return}catch(e){try{await dl.save({filename:name,data:new Blob([text],{type:mime})});return}catch(e2){}}}
+ try{const u=URL.createObjectURL(new Blob([text],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}catch(e){}
+ $('#dlgT').textContent=name;$('#dlgTx').value=text;$('#dlg').showModal()}
+const short=s=>s.slice(0,15);
+function cuePoints(){
+ const P=plan,rs=rsOf(course()),cp=[];
+ P.segs.forEach((s,i)=>{const prev=P.segs[i-1];
+  const lbl=s.act==='MARCHE'?'MARCHE '+(s.g>0?'+'+Math.round(s.g)+'%':''):(s.k==='dr'||s.k==='d'?'DESC '+fmtP(s.pace):'COURS '+fmtP(s.pace));
+  if(prev&&prev.act===s.act&&Math.abs(prev.pace-s.pace)<20)return;
+  cp.push({d:s.d0,name:short(lbl),type:s.act==='MARCHE'?'Danger':'Generic',note:`${CLS.find(c=>c.k===s.k).n} ${(s.L/1000).toFixed(1)}km ${s.g.toFixed(0)}% allure ${fmtP(s.pace)} FC ${s.hr}`})});
+ for(const e of P.ev){if(e.type==='drink'&&(P.ev.length>80||S.opt.xDrink===false)||e.type==='eat'&&S.opt.xEat===false||e.t===0)continue;cp.push({d:e.d,name:short(e.type==='eat'?'MANGE '+Math.round(ath().carbs*ath().eat/60)+'g':e.type==='drink'?'BOIS':'RAVITO '+(e.txt.match(/Ravito (\w)/)||['',''])[1].toUpperCase()),type:e.type==='eat'?'Food':e.type==='drink'?'Water':'Food',note:e.txt})}
+ cp.sort((a,b)=>a.d-b.d);
+ return cp.map(p=>{const i=Math.min(rs.length-1,Math.round(p.d/20));return{...p,lat:rs[i].lat,lon:rs[i].lon,e:rs[i].es,t:plan.tArr[i]}})}
+function exportFile(kind){
+ const c=course(),rs=rsOf(c),P=plan,base=(c.name||'course').replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')||'course';
+ const hasGeo=isFinite(rs[0].lat);
+ if((kind==='tcx'||kind==='gpx')&&!hasGeo){alertBox('Ce profil n\'a pas de coordonnées GPS : export montre impossible.');return}
+ const t0=Date.UTC(2027,0,1,7,0,0)/1000,iso=s=>new Date((t0+s)*1000).toISOString().replace('.000','');
+ const step=Math.max(1,Math.round(rs.length/3000)),pts=rs.filter((p,i)=>i%step===0||i===rs.length-1);
+ const cps=cuePoints();
+ if(kind==='tcx'){
+  const nm=esc(short(c.name||'Course'));
+  const tx=`<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Courses><Course><Name>${nm}</Name>
+<Lap><TotalTimeSeconds>${Math.round(P.T)}</TotalTimeSeconds><DistanceMeters>${Math.round(P.dist)}</DistanceMeters><BeginPosition><LatitudeDegrees>${rs[0].lat}</LatitudeDegrees><LongitudeDegrees>${rs[0].lon}</LongitudeDegrees></BeginPosition><EndPosition><LatitudeDegrees>${rs[rs.length-1].lat}</LatitudeDegrees><LongitudeDegrees>${rs[rs.length-1].lon}</LongitudeDegrees></EndPosition><Intensity>Active</Intensity></Lap>
+<Track>${pts.map(p=>`<Trackpoint><Time>${iso(P.tArr[Math.round(p.d/20)])}</Time><Position><LatitudeDegrees>${p.lat.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${p.lon.toFixed(6)}</LongitudeDegrees></Position><AltitudeMeters>${p.e.toFixed(1)}</AltitudeMeters><DistanceMeters>${p.d.toFixed(1)}</DistanceMeters></Trackpoint>`).join('\n')}</Track>
+${cps.map(p=>`<CoursePoint><Name>${esc(p.name)}</Name><Time>${iso(p.t)}</Time><Position><LatitudeDegrees>${p.lat.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${p.lon.toFixed(6)}</LongitudeDegrees></Position><AltitudeMeters>${p.e.toFixed(1)}</AltitudeMeters><PointType>${p.type}</PointType><Notes>${esc(p.note)}</Notes></CoursePoint>`).join('\n')}
+</Course></Courses></TrainingCenterDatabase>`;
+  give(base+'_strategie.tcx',tx,'application/xml');return}
+ if(kind==='gpx'){
+  const tx=`<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Strategie allure trail" xmlns="http://www.topografix.com/GPX/1/1">
+${cps.map(p=>`<wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele><name>${esc(p.name)}</name><desc>${esc(p.note)}</desc><sym>${p.type==='Danger'?'Danger Area':p.type==='Water'?'Drinking Water':p.type==='Food'?'Restaurant':'Flag, Blue'}</sym></wpt>`).join('\n')}
+<trk><name>${esc(c.name||'Course')}</name><trkseg>${pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele></trkpt>`).join('\n')}</trkseg></trk></gpx>`;
+  give(base+'_strategie.gpx',tx,'application/gpx+xml');return}
+ if(kind==='csv'){
+  const rows=[['troncon','km_debut','km_fin','type','longueur_km','pente_%','D+','D-','consigne','allure_min_km','FC','duree','passage']].concat(P.segs.map(s=>[s.ix+1,(s.d0/1000).toFixed(2),(s.d1/1000).toFixed(2),CLS.find(c=>c.k===s.k).n,(s.L/1000).toFixed(2),s.g.toFixed(1),Math.round(s.up),Math.round(s.dn),s.act,fmtP(s.pace),s.hr,fmtT(s.dt),fmtT(s.t1)]));
+  give(base+'_troncons.csv',rows.map(r=>r.join(';')).join('\n'),'text/csv');return}
+ if(kind==='band'){
+  const tx=[`${c.name||'Course'} — objectif ${fmtT(P.T)}`,''].concat(P.segs.map(s=>`km ${(s.d0/1000).toFixed(1).padStart(5)}  ${s.act.padEnd(6)} ${fmtP(s.pace).padStart(6)}/km  ${(s.g>0?'+':'')+s.g.toFixed(0)}%  → ${fmtT(s.t1)}`)).concat(['','Nutrition :'],P.ev.filter(e=>e.type!=='drink').map(e=>`${fmtT(e.t)} km ${(e.d/1000).toFixed(1)} ${e.txt}`)).join('\n');
+  give(base+'_bande.txt',tx,'text/plain')}}
+function alertBox(m){$('#dlgT').textContent='Info';$('#dlgTx').value=m;$('#dlg').showModal()}
+$('#dlgClose').onclick=()=>$('#dlg').close();
+$('#dlgCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#dlgTx').value);$('#dlgCopy').textContent='Copié ✓'}catch(e){$('#dlgTx').select()}setTimeout(()=>$('#dlgCopy').textContent='Copier',1500)};
+
+
+/* ---------- analyse sortie réalisée ---------- */
+function compareRun(tr,A,opt,fname){
+ const raw=tr.pts;if(!raw.some(p=>isFinite(p.t)))throw new Error('Pas d\'horodatage : il faut une sortie enregistrée');
+ const gaps=[];for(let i=1;i<raw.length;i++){const dt=raw[i].t-raw[i-1].t,dd=raw[i].d-raw[i-1].d;if(dt>20)gaps.push({at:raw[i-1].t-raw[0].t,dur:dt,d:raw[i-1].d,gd:dd})}
+ const rs=resample(raw);const P=buildPlan(rs,A,opt);
+ const hrA=(a,b)=>{let s=0,n=0;for(let i=a;i<=b;i++)if(isFinite(rs[i].hr)){s+=rs[i].hr;n++}return n?Math.round(s/n):null};
+ const seg=P.segs.map(s=>{const a=Math.round(s.d0/20),b=Math.min(rs.length-1,Math.round(s.d1/20));const real=rs[b].t-rs[a].t;
+  const cap=s.k==='w'||s.k==='m'?A.hrClimb:s.k==='p'||s.k==='fp'?A.hrFlat:null;
+  return{k:s.k,d0:s.d0,d1:s.d1,L:s.L,g:+s.g.toFixed(1),plan:Math.round(s.dt),real:Math.round(real),hr:hrA(a,b),cap}});
+ const tEnd=rs[rs.length-1].t-rs[0].t;
+ const flat=(a,b)=>{let dt=0,L=0,h=0,n=0;for(let i=a+1;i<=b;i++){const g=(rs[i].es-rs[i-1].es)/20;if(Math.abs(g)<0.03){dt+=rs[i].t-rs[i-1].t;L+=20;if(isFinite(rs[i].hr)){h+=rs[i].hr;n++}}}return L>500?{p:dt/(L/1000),hr:n?Math.round(h/n):null,L}:null};
+ const h=rs.length>>1;
+ const anom=seg.filter(x=>Math.abs(x.real/x.plan-1)>0.3).map(x=>[x.d0,x.d1]);
+ let cal=null;try{cal=calibrate(tr,A,anom);cal.name=(tr.name||fname||'Sortie')+' (analyse)'}catch(e){}
+ let up=0;for(let i=1;i<rs.length;i++){const de=rs[i].es-rs[i-1].es;if(de>0)up+=de}
+ const hrs=raw.map(p=>p.hr).filter(isFinite);
+ return{name:tr.name||fname,date:new Date(raw[0].t*1000).toLocaleDateString('fr-FR'),dist:rs[rs.length-1].d,up,real:tEnd,plan:P.T,hr:hrs.length?Math.round(hrs.reduce((x,y)=>x+y,0)/hrs.length):null,gaps,seg,f1:flat(0,h),f2:flat(h,rs.length-1),anom,cal,
+  params:{flat:A.flat,climbF:A.climbF,fat:A.fat,forme:opt.forme}}}
+function renderRun(c){
+ const el=$('#runOut'),R=c.cmp;if(!el||!R){if(el)el.innerHTML='';return}
+ const pct=(r,p)=>Math.round((r/p-1)*100),sg=v=>(v>0?'+':'')+v+' %';
+ const byK={};for(const x of R.seg){const o=byK[x.k]=byK[x.k]||{L:0,p:0,r:0,h:0,n:0,cap:x.cap};o.L+=x.L;o.p+=x.plan;o.r+=x.real;if(x.hr){o.h+=x.hr*x.L;o.n+=x.L}}
+ const ins=[];const tot=pct(R.real,R.plan);
+ ins.push(`Temps réel ${fmtT(R.real)} pour ${fmtT(R.plan)} prévus (${sg(tot)}).`);
+ for(const g of R.gaps)ins.push(`Arrêt ou auto-pause de ${Math.round(g.dur/60)} min à ${fmtT(g.at)} (km ${(g.d/1000).toFixed(1)})${g.gd>150?` : ${Math.round(g.gd)} m parcourus pendant ce temps, comptés ici par le GPS mais pas par la montre`:''}.`);
+ for(const c2 of CLS){const o=byK[c2.k];if(!o||o.L<500)continue;const e=pct(o.r,o.p),hr=o.n?Math.round(o.h/o.n):null;
+  if(e<=-8&&hr&&o.cap&&hr>o.cap)ins.push(`${c2.n} : ${-e} % plus rapide, mais FC ${hr} au-dessus du plafond ${o.cap} → intensité trop haute plutôt qu'erreur du profil.`);
+  else if(e<=-8)ins.push(`${c2.n} : ${-e} % plus rapide${hr?` à FC ${hr}`:''}${o.cap?` (plafond ${o.cap} respecté)`:''} → le profil peut être accéléré sur ce terrain.`);
+  else if(e>=8)ins.push(`${c2.n} : ${e} % plus lent${hr?` à FC ${hr}`:''} → terrain, météo, fatigue ou profil trop optimiste ici.`);
+  else ins.push(`${c2.n} : conforme au plan (${sg(e)}).`)}
+ if(R.f1&&R.f2){const d=pct(R.f2.p,R.f1.p);ins.push(`Dérive sur le plat : ${fmtP(R.f1.p)}${R.f1.hr?' (FC '+R.f1.hr+')':''} en 1re moitié, ${fmtP(R.f2.p)}${R.f2.hr?' (FC '+R.f2.hr+')':''} en 2de → ${Math.abs(d)<=3?'pas de baisse notable':d>0?'ralentissement de '+d+' %':'accélération de '+(-d)+' %'}.`)}
+ if(R.anom.length)ins.push(`${R.anom.length} tronçon(s) à plus de 30 % d'écart, exclus de la calibration (terrain glissant, arrêt…).`);
+ // score d'exécution /100
+ const isAn=x=>R.anom.some(([a,b])=>a===x.d0&&b===x.d1),ok=R.seg.filter(x=>!isAn(x));
+ const wT=ok.reduce((t,x)=>t+x.plan,0)||1;
+ const mad=ok.reduce((t,x)=>t+Math.abs(x.real/x.plan-1)*x.plan,0)/wT;
+ const sP=Math.max(0,1-mad/0.25);
+ const hc=ok.filter(x=>x.cap&&x.hr),hT=hc.reduce((t,x)=>t+x.plan,0);
+ const sH=hT?hc.reduce((t,x)=>t+Math.max(0,Math.min(1,1-(x.hr-x.cap)/15))*x.plan,0)/hT:null;
+ const dr=R.f1&&R.f2?Math.abs(R.f2.p/R.f1.p-1):null,sD=dr==null?null:Math.max(0,Math.min(1,1-(dr-0.03)/0.12));
+ const parts=[['Respect des allures',sP,50,`écart moyen ${Math.round(mad*100)} % par tronçon`],['Respect des plafonds cardio',sH,35,sH==null?'pas de FC':`${Math.round(hc.filter(x=>x.hr<=x.cap).reduce((t,x)=>t+x.plan,0)/hT*100)} % du temps sous le plafond`],['Gestion de la fin de sortie',sD,15,dr==null?'pas assez de plat':`dérive sur le plat ${Math.round(dr*100)} %`]].filter(q=>q[1]!=null);
+ const maxP=parts.reduce((t,q)=>t+q[2],0),score=Math.round(parts.reduce((t,q)=>t+q[1]*q[2],0)/maxP*100);
+ const lab=score>=85?'Excellent':score>=70?'Bien':score>=50?'Correct':'À revoir',scol=score>=85?'#2a9d5c':score>=70?'var(--blue)':score>=50?'var(--c-m)':'var(--c-w)';
+ const mx=Math.max(30,...R.seg.map(x=>Math.abs(pct(x.real,x.plan))));
+ el.innerHTML=`<div class="card" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:12px">
+  <div style="width:120px;height:120px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(${scol} ${score*3.6}deg,var(--line) 0)"><div style="width:96px;height:96px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center"><div><b style="font:700 40px/1 'Barlow Condensed',sans-serif">${score}</b><div class="small">/100</div></div></div></div>
+  <div style="flex:1 1 260px"><h3 style="margin:0 0 6px">Score d'exécution : <span style="color:${scol}">${lab}</span></h3>
+   ${parts.map(q=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:4px 0"><div>${q[0]} <span class="small">· ${esc(q[3])}</span><div style="height:6px;background:var(--line);border-radius:3px;margin-top:3px"><i style="display:block;height:6px;border-radius:3px;width:${Math.round(q[1]*100)}%;background:${scol}"></i></div></div><b style="text-align:right">${Math.round(q[1]*q[2])}/${q[2]}</b></div>`).join('')}
+   <div class="small">Mesure si tu as couru <i>comme prévu</i>, pas si tu as couru vite : aller plus vite que le plan fait aussi baisser le score.</div></div>
+ </div>
+ <div class="kpis">
+  <div class="kpi"><span>Réel / prévu</span><b>${fmtT(R.real)}</b><span>prévu ${fmtT(R.plan)} · ${sg(tot)}</span></div>
+  <div class="kpi"><span>Sortie</span><b>${(R.dist/1000).toFixed(1)} km</b><span>${Math.round(R.up)} m D+ · ${esc(R.date)}</span></div>
+  ${R.hr?`<div class="kpi"><span>FC moyenne</span><b>${R.hr}</b><span>plafonds ${ath().hrFlat} plat / ${ath().hrClimb} montée</span></div>`:''}
+ </div>
+ <div class="card" style="margin:12px 0"><h3>Ce qu'il faut retenir</h3><ul style="margin:0;padding-left:20px">${ins.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+ <h3>Écart par tronçon <span class="small">(barre à gauche = plus rapide que le plan, à droite = plus lent)</span></h3>
+ <div class="card" style="padding:8px 12px">${R.seg.map(x=>{const e=pct(x.real,x.plan),w=Math.min(50,Math.abs(e)/mx*50),cc=CLS.find(k=>k.k===x.k);return`<div style="display:grid;grid-template-columns:7.5em 1fr 4.5em;gap:8px;align-items:center;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)">
+  <span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${cc.c};margin-right:4px"></i>${(x.d0/1000).toFixed(1)}–${(x.d1/1000).toFixed(1)}</span>
+  <span style="position:relative;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--line) calc(50% - 1px),var(--line) calc(50% + 1px),transparent calc(50% + 1px))"><i style="position:absolute;top:2px;height:10px;border-radius:2px;${e<0?`right:50%;width:${w}%;background:var(--blue)`:`left:50%;width:${w}%;background:var(--acc)`}"></i></span>
+  <span style="text-align:right"><b>${sg(e)}</b>${x.hr?`<br><span class="small" style="color:${x.cap&&x.hr>x.cap?'var(--c-w)':'inherit'}">FC ${x.hr}</span>`:''}</span></div>`}).join('')}</div>
+ <h3 style="margin-top:16px">Par type de terrain</h3>
+ <div class="scroll"><table><thead><tr><th class="l">Terrain</th><th>Km</th><th>Allure plan</th><th>Allure réelle</th><th>Écart</th><th>FC</th></tr></thead><tbody>
+ ${CLS.filter(k=>byK[k.k]).map(k=>{const o=byK[k.k],hr=o.n?Math.round(o.h/o.n):null;return`<tr><td class="l">${k.n}</td><td>${(o.L/1000).toFixed(1)}</td><td>${fmtP(o.p/(o.L/1000))}</td><td><b>${fmtP(o.r/(o.L/1000))}</b></td><td>${sg(pct(o.r,o.p))}</td><td style="color:${hr&&o.cap&&hr>o.cap?'var(--c-w)':'inherit'}">${hr??'–'}</td></tr>`}).join('')}
+ </tbody></table></div>
+ ${R.cal?`<div class="card" style="margin-top:12px"><h3>Ce que cette sortie dit de ton profil</h3>
+  <p class="small" style="margin:0 0 8px">Calibration calculée sur cette sortie, tronçons anormaux exclus. Compare avec ton profil actuel avant de l'ajouter.</p>
+  <div class="scroll"><table><thead><tr><th class="l"></th><th>Plat</th><th>Fact. montée</th><th>VAM</th><th>Desc. gain</th><th>Desc. frein</th><th>Fatigue</th></tr></thead><tbody>
+  <tr><td class="l">Profil actuel</td><td>${fmtP(ath().flat)}</td><td>${ath().climbF}</td><td>${ath().vam}</td><td>${ath().descA}</td><td>${ath().descB}</td><td>${ath().fat}</td></tr>
+  <tr><td class="l">Cette sortie</td><td>${fmtP(R.cal.flat)}</td><td>${R.cal.climbF}</td><td>${R.cal.vam}</td><td>${R.cal.descA}</td><td>${R.cal.descB}</td><td>${R.cal.fat}</td></tr></tbody></table></div>
+  <div class="row" style="margin-top:10px"><button id="btnRunCal">Ajouter cette sortie à la calibration</button><span class="small" id="runCalMsg"></span></div></div>`:''}`;
+ const b=$('#btnRunCal');if(b)b.onclick=()=>{const A=ath();if(A.cal.some(x=>x.id===R.cal.id)){$('#runCalMsg').textContent='Déjà ajoutée.';return}A.cal.unshift({...R.cal});save();$('#runCalMsg').textContent='Ajoutée dans l\'onglet Calibration (cochée). Applique-la depuis cet onglet si tu veux mettre le profil à jour.'}}
+
+/* ---------- calibration ---------- */
+function calibrate(tr,A,excl=[]){
+ const rs=resample(tr.pts,20);
+ if(!rs.some(p=>isFinite(p.t)))throw new Error('Pas d\'horodatage : il faut une sortie enregistrée, pas un parcours');
+ const ch=[];
+ for(let i=0;i+5<rs.length;i+=5){const a=rs[i],b=rs[i+5],L=b.d-a.d,dt=b.t-a.t;if(!(dt>0))continue;const pace=dt/(L/1000);
+  if(pace>1800||pace<150||excl.some(([x,y])=>a.d>=x&&a.d<y))continue;
+  let hr=0,n=0;for(let q=i;q<=i+5;q++)if(isFinite(rs[q].hr)){hr+=rs[q].hr;n++}
+  const sg=[];for(let q=i+1;q<=i+5;q++)sg.push((rs[q].es-rs[q-1].es)/(rs[q].d-rs[q-1].d));
+  ch.push({g:(b.es-a.es)/L,sg,pace,h:(a.t-rs[0].t)/3600,hr:n?hr/n:NaN,dt,up:b.es-a.es})}
+ const mod=(c,P)=>c.sg.reduce((x,g)=>x+paceAt(g,P),0)/c.sg.length;
+ const W=A.walkG/100,sel=f=>ch.filter(f);
+ const early=c=>c.h<=1.5||ch.filter(q=>q.h<=1.5).length<60&&c.h<=ch[ch.length-1].h*0.5;
+ const U={...A,flat:1,climbF:1,walkG:99};
+ let flat=median(sel(c=>Math.abs(c.g)<0.025&&early(c)).map(c=>c.pace/mod(c,U)));
+ if(!isFinite(flat))flat=median(sel(c=>Math.abs(c.g)<0.04).map(c=>c.pace/mod(c,U)));
+ if(!isFinite(flat)){const r=median(sel(c=>c.g>0.03&&c.g<W).map(c=>c.pace/mod(c,U)));flat=isFinite(r)?r:A.flat}
+ const climbF=median(sel(c=>c.g>=0.04&&c.g<W&&early(c)).map(c=>c.pace/(flat*mod(c,U))));
+ const vam=median(sel(c=>c.g>=W).map(c=>c.up/(c.dt/3600)));
+ const lin=(c,P0,P1)=>{const k0=mod(c,P0),k1=mod(c,P1);return Math.abs(k1-k0)>1e-4?(c.pace/flat-k0)/(k1-k0):NaN};
+ const descA=median(sel(c=>c.g<=-0.03&&c.g>-0.10&&early(c)).map(c=>lin(c,{...U,descA:0,descB:0},{...U,descA:1,descB:0})).filter(isFinite));
+ const dA=isFinite(descA)?Math.max(-1,Math.min(1.5,descA)):A.descA;
+ const descB=median(sel(c=>c.g<=-0.12&&early(c)).map(c=>lin(c,{...U,descA:dA,descB:0},{...U,descA:dA,descB:1})).filter(isFinite));
+ const P={...A,flat,climbF:isFinite(climbF)?climbF:A.climbF,vam:isFinite(vam)?vam:A.vam,descA:dA,descB:isFinite(descB)?Math.max(0,descB):A.descB};
+ // dérive : ratio réel/modèle en fonction du temps
+ const late=ch.filter(c=>c.h>1.5).map(c=>({x:c.h-1.5,y:c.pace/mod(c,P)}));
+ const base=median(ch.filter(c=>c.h<=1.5).map(c=>c.pace/mod(c,P)))||1;
+ let fat=A.fat;if(late.length>20){const mx=late.reduce((s,p)=>s+p.x,0)/late.length,my=late.reduce((s,p)=>s+p.y/base,0)/late.length;let sxy=0,sxx=0;for(const p of late){sxy+=(p.x-mx)*(p.y/base-my);sxx+=(p.x-mx)**2}fat=Math.max(0,Math.min(15,sxy/sxx*100))}
+ // recalage global : le modèle rejoué doit retrouver le temps en mouvement réel
+ const mv=ch.reduce((x,c)=>x+c.dt,0);let tm=0;for(const c of ch){tm+=c.sg.reduce((x,g)=>x+paceAt(g,{...P,fat})*0.02,0)*(1+fat/100*Math.max(0,c.h-1.5))}
+ const k=mv/tm;if(isFinite(k)&&k>0.7&&k<1.4){P.flat*=k;P.vam/=k}flat=P.flat;
+ const bins={};for(const c of ch){const b=Math.round(c.g*100/2)*2;if(b<-30||b>40)continue;(bins[b]=bins[b]||[]).push(c.pace)}
+ const bm={};for(const k in bins)if(bins[k].length>=3)bm[k]=median(bins[k]);
+ let up=0;for(let i=1;i<rs.length;i++){const de=rs[i].es-rs[i-1].es;if(de>0)up+=de}
+ const t0=rs.find(p=>isFinite(p.t)).t,t1=[...rs].reverse().find(p=>isFinite(p.t)).t;
+ const hrC=median(ch.filter(c=>c.g>=0.06&&isFinite(c.hr)).map(c=>c.hr)),hrF=median(ch.filter(c=>Math.abs(c.g)<0.03&&isFinite(c.hr)).map(c=>c.hr));
+ return{id:uid(),name:tr.name||'Sortie',date:new Date(t0*1000).toISOString().slice(0,10),dist:+(rs[rs.length-1].d/1000).toFixed(1),dplus:Math.round(up),dur:Math.round(t1-t0),
+  flat:Math.round(flat),moving:Math.round(mv),climbF:+P.climbF.toFixed(2),vam:Math.round(P.vam),descA:+P.descA.toFixed(2),descB:+P.descB.toFixed(2),fat:+fat.toFixed(1),hrClimb:isFinite(hrC)?Math.round(hrC):null,hrFlat:isFinite(hrF)?Math.round(hrF):null,on:true,bins:bm}}
+
+function renderCal(){
+ const A=ath(),el=$('#calOut');
+ if(!A.cal.length){el.innerHTML='<div class="empty">Aucune sortie importée.</div>';drawCal();return}
+ el.innerHTML=`<div class="scroll"><table><thead><tr><th></th><th class="l">Sortie</th><th>Km</th><th>D+</th><th>Durée</th><th>Plat</th><th>Fact. montée</th><th>VAM</th><th>Desc. gain</th><th>Desc. frein</th><th>Fatigue %/h</th><th>FC montée</th><th></th></tr></thead><tbody>
+ ${A.cal.map(c=>`<tr><td><input type="checkbox" data-on="${c.id}" ${c.on?'checked':''} style="width:22px;min-height:22px" aria-label="Utiliser"></td><td class="l">${esc(c.name)}<br><span class="small">${esc(c.date)}${c.bins?'':' · repère saisi'}</span></td><td>${c.dist}</td><td>${c.dplus}</td><td>${fmtT(c.dur)}</td><td>${fmtP(c.flat)}</td><td>${c.climbF}</td><td>${c.vam}</td><td>${c.descA}</td><td>${c.descB}</td><td>${c.fat}</td><td>${c.hrClimb??'–'}</td><td><button data-del="${c.id}" aria-label="Retirer">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+ el.querySelectorAll('[data-on]').forEach(b=>b.onchange=()=>{A.cal.find(c=>c.id===b.dataset.on).on=b.checked;save();drawCal()});
+ el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{A.cal=A.cal.filter(c=>c.id!==b.dataset.del);save();renderCal()});
+ drawCal()}
+function drawCal(){
+ const cv=$('#calChart');if(!cv||cv.clientWidth===0)return;const A=ath();
+ const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+ const pl=48,pr=12,pt=26,pb=28,gmin=-30,gmax=40,pmin=240,pmax=1200;
+ const X=g=>pl+(W-pl-pr)*(g-gmin)/(gmax-gmin),Y=p=>pt+(H-pt-pb)*(Math.min(p,pmax)-pmin)/(pmax-pmin);
+ x.font='12px Barlow,sans-serif';x.strokeStyle=col('--line');x.fillStyle=col('--mute');
+ for(let g=gmin;g<=gmax;g+=10){x.beginPath();x.moveTo(X(g),pt);x.lineTo(X(g),H-pb);x.stroke();x.fillText(g+'%',X(g)-10,H-8)}
+ for(let p=300;p<=1200;p+=300){x.beginPath();x.moveTo(pl,Y(p));x.lineTo(W-pr,Y(p));x.stroke();x.fillText(fmtP(p),4,Y(p)+4)}
+ const pal=['#ff5a1f','#2f6db3','#2a9d5c','#9b4dca','#d6332b','#c49a00'];
+ A.cal.filter(c=>c.on&&c.bins).forEach((c,i)=>{x.fillStyle=pal[i%pal.length];for(const k in c.bins){x.beginPath();x.arc(X(+k),Y(c.bins[k]),4,0,7);x.fill()}});
+ x.strokeStyle=col('--ink');x.lineWidth=2.5;x.beginPath();for(let g=gmin;g<=gmax;g+=0.5){const p=paceAt(g/100,A);g===gmin?x.moveTo(X(g),Y(p)):x.lineTo(X(g),Y(p))}x.stroke();
+ x.fillStyle=col('--ink');x.fillText('— modèle actuel du profil   ● mesures par pente (min/km)',pl,16)}
+
+/* ---------- profil coureur ---------- */
+const F=['name','vo2','hill','endu','hrmax','climbF','walkG','vam','descA','descB','fat','hrFlat','hrClimb','carbs','eat','water','drink','salt','ravL','ravS','ravC','pauseH'];
+function fillAth(){const A=ath();F.forEach(k=>$('#f_'+k).value=A[k]??'');$('#f_flat').value=fmtP(A.flat);$('#athMsg').textContent=''}
+function readAth(){const A=ath();F.forEach(k=>{const v=$('#f_'+k).value;A[k]=k==='name'?v.trim()||'Coureur':(v===''?'':num(v))});const p=parseP($('#f_flat').value);if(isFinite(p)&&p>150)A.flat=p;
+ for(const k of['climbF','walkG','vam','descA','descB','fat','carbs','eat','water','drink','ravL','ravS','ravC','pauseH'])if(!isFinite(A[k])||A[k]==='')A[k]=seed().ath[0][k]}
+function fillSelects(){
+ const o=S.ath.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+ for(const s of['#selAth','#selAth2','#selAth3']){$(s).innerHTML=o;$(s).value=ath().id}
+ $('#selCourse').innerHTML=S.courses.length?S.courses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''):'<option value="">— aucune —</option>';
+ if(S.cur.course)$('#selCourse').value=S.cur.course}
+for(const s of['#selAth','#selAth2','#selAth3'])$(s).onchange=e=>{S.cur.ath=e.target.value;save();fillSelects();fillAth();renderCal();renderPlan()};
+$('#selCourse').onchange=e=>{S.cur.course=e.target.value||null;save();syncOpt();renderPlan()};
+$('#btnSaveAth').onclick=()=>{readAth();save();fillSelects();renderPlan();drawCal();$('#athMsg').textContent='Profil enregistré, plan recalculé.'};
+$('#btnNewAth').onclick=()=>{const a={...seed().ath[0],id:uid(),name:'Nouveau coureur',vo2:'',hrmax:'',cal:[]};S.ath.push(a);S.cur.ath=a.id;save();fillSelects();fillAth();renderCal();renderPlan()};
+$('#btnDelAth').onclick=()=>{if(S.ath.length<2){$('#athMsg').textContent='Il faut garder au moins un coureur.';return}S.ath=S.ath.filter(a=>a.id!==S.cur.ath);S.cur.ath=S.ath[0].id;save();fillSelects();fillAth();renderCal();renderPlan()};
+$('#btnFromScores').onclick=()=>{readAth();const A=ath();
+ if(isFinite(A.vo2)&&A.vo2>20){const a=0.000104,b=0.182258,c=-4.6-A.vo2;const v=(-b+Math.sqrt(b*b-4*a*c))/(2*a);A.flat=Math.round(60000/(v*0.59))}
+ if(isFinite(A.hill)&&A.hill!==''){A.climbF=+(1.25-A.hill/200).toFixed(2);A.vam=Math.round(300+A.hill*8)}
+ if(isFinite(A.endu)&&A.endu!==''){A.fat=+Math.max(0.5,Math.min(8,9-A.endu/1000)).toFixed(1)}
+ if(isFinite(A.hrmax)&&A.hrmax){A.hrFlat=Math.round(A.hrmax*0.78);A.hrClimb=Math.round(A.hrmax*0.80)}
+ save();fillAth();renderPlan();$('#athMsg').textContent='Valeurs estimées : vérifie-les puis enregistre.'};
+$('#btnApplyCal').onclick=()=>{const A=ath(),on=A.cal.filter(c=>c.on);if(!on.length){$('#calMsg').textContent='Coche au moins une sortie.';return}
+ const m=k=>median(on.map(c=>c[k]).filter(v=>isFinite(v)&&v!==null));
+ for(const k of['flat','climbF','vam','descA','descB','fat']){const v=m(k);if(isFinite(v))A[k]=k==='flat'||k==='vam'?Math.round(v):+v.toFixed(2)}
+ save();fillAth();drawCal();renderPlan();$('#calMsg').textContent=`Profil mis à jour (médiane de ${on.length} sortie${on.length>1?'s':''}) : plat ${fmtP(A.flat)}, montée ×${A.climbF}, VAM ${A.vam} m/h, fatigue ${A.fat} %/h.`};
+
+/* ---------- imports ---------- */
+const readF=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=j;fr.readAsText(f)});
+$('#btnAddCourse').onclick=()=>$('#fileCourse').click();
+$('#fileCourse').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const tr=parseTrack(await readF(f));
+ const rs=resample(tr.pts,20).map(p=>({d:p.d,e:+p.e.toFixed(1),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6)}));
+ const c={id:uid(),name:tr.name||f.name.replace(/\.\w+$/,''),pts:rs};S.courses.push(c);S.cur.course=c.id;save();fillSelects();syncOpt();renderPlan()}catch(err){alertBox('Import impossible : '+err.message)}e.target.value=''};
+$('#btnAddAct').onclick=()=>$('#fileAct').click();
+$('#fileAct').onchange=async e=>{const A=ath();let ok=0,msg=[];for(const f of e.target.files){try{const tr=parseTrack(await readF(f));if(!tr.name)tr.name=f.name.replace(/\.\w+$/,'');A.cal.push(calibrate(tr,A));ok++}catch(err){msg.push(f.name+' : '+err.message)}}
+ save();renderCal();$('#calMsg').textContent=`${ok} sortie(s) analysée(s).`+(msg.length?' '+msg.join(' · '):'');e.target.value=''};
+$('#btnDemo').onclick=()=>{ // profil synthétique type trail 30 km / 1300 m D+
+ const pts=[];let e=180,d=0;const lat0=45.15,lon0=1.45;
+ const prof=[[2000,0.01],[2500,0.09],[1500,0.16],[1200,-0.05],[3000,-0.11],[2000,0.02],[1800,0.07],[1400,0.18],[2000,0.04],[2500,-0.08],[1200,-0.17],[2000,0.0],[1600,0.12],[1000,0.22],[2500,-0.06],[2200,-0.03],[1600,0.0]];
+ for(const[L,g]of prof)for(let s=0;s<L;s+=20){pts.push({d,e:+e.toFixed(1),lat:lat0+d/111000*0.7,lon:lon0+d/78000*0.7});d+=20;e+=g*20+Math.sin(d/90)*0.4}
+ const c={id:uid(),name:'Démo 30 km',pts};S.courses.push(c);S.cur.course=c.id;save();fillSelects();syncOpt();renderPlan()};
+
+/* ---------- options plan ---------- */
+const syncOpt=()=>{$('#forme').value=S.opt.forme;$('#minSeg').value=S.opt.minSeg;$('#ravitos').value=(course()||{}).rav||'';$('#startT').value=(course()||{}).start||'08:00';fv()};
+const fv=()=>{const v=+S.opt.forme;$('#formeV').textContent=v===0?'normale':v>0?'+'+v+' % (grande forme)':v+' % (jour sans)'};
+$('#forme').oninput=e=>{S.opt.forme=+e.target.value;fv();save();renderPlan()};
+$('#minSeg').onchange=e=>{S.opt.minSeg=Math.max(100,+e.target.value||400);save();renderPlan()};
+$('#ravitos').onchange=e=>{const c=course();if(c){c.rav=e.target.value;save()}renderPlan()};
+$('#startT').onchange=e=>{const c=course();if(c){c.start=e.target.value||'08:00';save()}renderPlan()};
+
+/* ---------- onglets ---------- */
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+ for(const t of['plan','ath','cal','aide'])$('#tab-'+t).hidden=t!==b.dataset.tab;if(b.dataset.tab==='cal')renderCal();if(b.dataset.tab==='plan')drawProf()});
+new ResizeObserver(drawCal).observe($('#calChart'));
+
+fillSelects();fillAth();syncOpt();renderPlan();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
