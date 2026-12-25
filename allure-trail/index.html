@@ -147,6 +147,11 @@ legend{font:700 20px "Barlow Condensed",sans-serif;padding:0 6px}
     <div><label for="f_drink">Boire toutes les (min)</label><input id="f_drink" type="number"></div>
     <div><label for="f_salt">Sodium (mg/h)</label><input id="f_salt" type="number"></div>
    </div>
+   <div class="grid" style="margin-top:12px">
+    <div><label for="f_dkN">Flasques de boisson glucidée (500 ml)</label><input id="f_dkN" type="number" step="0.5" min="0"><div class="hint">Le reste du volume est compté en eau</div></div>
+    <div><label for="f_dkG">Glucides par flasque (g)</label><input id="f_dkG" type="number"><div class="hint">Isostar Hydrate &amp; Perform 35 · Overstim.s Hydrixir Ultra 31</div></div>
+   </div>
+   <div style="margin-top:12px"><label for="f_cyc">Cycle des prises (un produit par ligne, dans l'ordre : nom ; glucides en g)</label><textarea id="f_cyc" rows="5" style="width:100%"></textarea><div class="hint">Andros Sport : pâte de fruit 24 · gourde Energy Fruits 29 · gourde Mix salé 21 · gourde Whey 11 · barre 24 · gel boost 25. L'emballage fait foi. Vide = pas de liste à emporter.</div></div>
   </fieldset>
   <fieldset><legend>Arrêts</legend>
    <div class="grid">
@@ -184,7 +189,7 @@ legend{font:700 20px "Barlow Condensed",sans-serif;padding:0 6px}
   <p><b>Nutrition.</b> Les prises sont placées à intervalle régulier, puis décalées au début d'une portion marchée si l'une tombe à moins de 8 min — on mange mieux en marchant.</p>
   <p><b>Score d'exécution.</b> Sur 100 : respect des allures (50 pts, écart moyen par tronçon, 0 pt à 25 % d'écart), respect des plafonds FC (35 pts, crédit partiel jusqu'à 15 bpm au-dessus), gestion de fin de sortie (15 pts, pleine note sous 3 % de dérive sur le plat). Les tronçons anormaux sont exclus.</p>
   <p><b>Analyse après la sortie.</b> Dans le plan, « + Sortie réalisée » charge ton TCX/GPX : le plan est rejoué sur ta trace réelle (pour que la distance et le dénivelé soient comparables), puis l'outil donne l'écart par tronçon et par terrain, le cardio face aux plafonds, la dérive de fin de sortie, les auto-pauses détectées, et une calibration de la sortie que tu peux ajouter au profil.</p>
-  <p><b>Montre.</b> L'export TCX contient la trace et des points de parcours (« MARCHE 14:00 », « COURS 6:45 », « MANGE 30g »…). Importé comme parcours dans Garmin Connect et envoyé à la montre, chaque point déclenche une alerte à l'approche pendant la navigation. Garmin coupe les noms à ~15 caractères ; l'import des points dépend du modèle de montre : teste sur une sortie avant la course.</p>
+  <p><b>Montre.</b> L'export TCX contient la trace et des points de parcours (« MARCHE 14:00 », « COURS 6:45 », « GEL BOOST »…). Importé comme parcours dans Garmin Connect et envoyé à la montre, chaque point déclenche une alerte à l'approche pendant la navigation. Garmin coupe les noms à ~15 caractères ; l'import des points dépend du modèle de montre : teste sur une sortie avant la course.</p>
   <p class="small">Le profil « Cyril » est calibré sur le TCX du Monédières Trail (25/04/26 : 30,4 km, 4h18 en mouvement) ; VO2max Garmin 48 et zones FC Strava. Les repères J-30 et Druides restent dans la liste, décochés. Ce sont des repères de tendance, à recalibrer avec tes propres exports.</p>
  </div>
 </section>
@@ -228,10 +233,15 @@ const CYR={flat:380,climbF:0.99,vam:603,descA:0.44,descB:1.77,fat:6};
 if((S.v||1)<2){const c=S.ath.find(a=>a.id==='cyril');if(c){if(!c.cal.some(x=>x.id==='mon26'))c.cal.unshift({...MON});c.cal.forEach(x=>{if(x.id==='s1'||x.id==='s2')x.on=false});Object.assign(c,CYR)}S.v=2}
 if(S.v<3){for(const a of S.ath){a.ravL??=1.5;a.ravS??=3;a.ravC??=6;a.pauseH??=1}const cc=S.courses.find(c=>c.id===S.cur.course);if(cc&&S.opt.ravitos&&!cc.rav)cc.rav=S.opt.ravitos;S.v=3}
 if(S.v<4){const c=S.ath.find(a=>a.id==='cyril');if(c){if(!c.cal.some(x=>x.id==='slp1912'))c.cal.unshift({id:"slp1912",name:"Sortie longue Saint-Pantaléon (19/12/26) – pluie, descente glissante exclue",date:"2026-12-19",dist:24.2,dplus:505,dur:10152,flat:376,moving:10152,climbF:0.88,vam:664,descA:0.44,descB:1.77,fat:0,hrClimb:161,hrFlat:154,on:true,bins:{"-10":345,"-8":353,"-6":352,"-4":457,"-2":373,"0":380,"2":401,"4":423,"6":449,"8":480,"10":534,"12":669}});Object.assign(c,{climbF:0.92,fat:4})}S.v=4}
+if(S.v<5){const c=S.ath.find(a=>a.id==='cyril');if(c&&c.cyc==null)c.cyc='Pâte de fruit ; 24\nGourde compote\nBarre céréales\nGel boost ; 25';S.v=5}
+if(S.v<6){const c=S.ath.find(a=>a.id==='cyril');if(c){if(c.cyc==='Pâte de fruit ; 24\nGourde compote\nBarre céréales\nGel boost ; 25')c.cyc='Pâte de fruit ; 24\nGourde fruits ; 29\nBarre céréales ; 24\nGel boost ; 25';c.dkN??=1;c.dkG??=35}S.v=6}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const ath=()=>S.ath.find(a=>a.id===S.cur.ath)||S.ath[0];
 const course=()=>S.courses.find(c=>c.id===S.cur.course);
 const RS=new Map();const rsOf=c=>{if(!RS.has(c.id))RS.set(c.id,resample(c.pts));return RS.get(c.id)};
+
+// cycle des prises : "nom ; g" par ligne
+const parseCyc=v=>String(v||'').split('\n').map(l=>{const[n,g]=l.split(';');return{n:(n||'').trim(),g:g!=null&&g.trim()!==''?num(g):NaN}}).filter(p=>p.n);
 
 /* ---------- lecture GPX / TCX ---------- */
 const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
@@ -323,10 +333,11 @@ function buildPlan(rs,A,opt){
  // nutrition
  const ev=[],T=tArr[rs.length-1];
  const posAt=tt=>{let lo=0,hi=rs.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tArr[m]<tt)lo=m;else hi=m}return lo};
- const walks=out.filter(s=>s.act==='MARCHE');
+ const walks=out.filter(s=>s.act==='MARCHE'),cyc=parseCyc(A.cyc);let ne=0;
  for(let tt=A.eat*60;tt<T-300;tt+=A.eat*60){
   let x=tt,moved=false;const w=walks.find(s=>Math.abs(s.t0+60-tt)<=480);if(w){x=w.t0+60;moved=true}
-  ev.push({type:'eat',t:x,i:posAt(x),txt:`Manger ${Math.round(A.carbs*A.eat/60)} g glucides`+(moved?' (début de montée marchée)':'')})}
+  const pr=cyc.length?cyc[ne++%cyc.length]:null;
+  ev.push({type:'eat',t:x,i:posAt(x),pr,txt:(pr?pr.n+(isFinite(pr.g)?` (${pr.g} g glucides)`:''):`Manger ${Math.round(A.carbs*A.eat/60)} g glucides`)+(moved?' (début de montée marchée)':'')})}
  for(let tt=A.drink*60;tt<T-120;tt+=A.drink*60){if(ev.some(e=>e.type==='eat'&&Math.abs(e.t-tt)<120)||rav.some(r=>r.t!=null&&Math.abs(r.t-tt)<300))continue;ev.push({type:'drink',t:tt,i:posAt(tt),txt:`Boire ~${Math.round(A.water*A.drink/60)} ml`})}
  rav.forEach((r,j)=>{const i=Math.min(rs.length-1,Math.round(r.d/20)),nx=rav[j+1],tn=(nx&&nx.t!=null?nx.t:tArr[rs.length-1])-(r.t+r.min*60),ml=Math.round(A.water*tn/3600/50)*50;
   const arr=r.t??tArr[i];r.mg=r.bh!=null&&opt.start!=null?r.bh-(opt.start+arr):null;
@@ -334,7 +345,8 @@ function buildPlan(rs,A,opt){
  {const t1=rav.length&&rav[0].t!=null?rav[0].t:tArr[rs.length-1];ev.push({type:'rav',t:0,i:0,txt:`Départ — partir avec ~${Math.round(A.water*t1/3600/50)*50} ml (${fmtT(t1)} jusqu'au ${rav.length?'1er ravito':'final'})`})}
  ev.sort((a,b)=>a.t-b.t);ev.forEach(e=>e.d=rs[e.i].d);
  let up=0,dn=0,walkT=0,walkD=0;for(let i=1;i<rs.length;i++){const dd=rs[i].d-rs[i-1].d,de=rs[i].es-rs[i-1].es;if(de>0)up+=de;else dn-=de;if(de/dd>=A.walkG/100){walkD+=dd;walkT+=tArr[i]-tArr[i-1]-(sArr[i]-sArr[i-1])}}
- return{ravT,pauseT:stop-ravT,walkT,walkD,segs:out,ev,T,dist:rs[rs.length-1].d,up,dn,tArr,rav}}
+ const pack=cyc.map((p,i)=>({...p,q:Math.floor(ne/cyc.length)+(i<ne%cyc.length?1:0)}));
+ return{pack,ravT,pauseT:stop-ravT,walkT,walkD,segs:out,ev,T,dist:rs[rs.length-1].d,up,dn,tArr,rav}}
 
 /* ---------- rendu du plan ---------- */
 let plan=null;
@@ -344,6 +356,12 @@ function renderPlan(){
  const st=(c.start||'08:00').split(':');plan=buildPlan(rsOf(c),A,{...S.opt,ravitos:c.rav||'',start:(+st[0])*3600+(+st[1]||0)*60});plan.start=(+st[0])*3600+(+st[1]||0)*60;
  const P=plan,lo=P.T*0.94,hi=P.T*1.08,walkT=P.walkT;
  const nEat=P.ev.filter(e=>e.type==='eat').length;
+ const dkN=+A.dkN||0,dkG=dkN*(+A.dkG||0),cy=P.pack,kn=dkG+cy.reduce((a,p)=>a+(isFinite(p.g)?p.g*p.q:0),0),miss=cy.filter(p=>p.q&&!isFinite(p.g)),ml=Math.round(A.water*(P.rav.length&&P.rav[0].t!=null?P.rav[0].t:P.T)/3600/50)*50;
+ let nHi=0;for(let tt=A.eat*60;tt<hi-300;tt+=A.eat*60)nHi++;
+ const packH=cy.length?`<div class="kpi" style="margin:0 0 14px"><span>À emporter · ${nEat} prises, une toutes les ${A.eat} min</span>
+  ${cy.map(p=>`<div style="display:flex;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><b style="min-width:2.2em">${p.q} ×</b><span style="font-size:17px;color:var(--ink)">${esc(p.n)}${isFinite(p.g)?` <span class="small">${p.g} g</span>`:''}</span></div>`).join('')}
+  <div style="display:flex;gap:12px;align-items:baseline;padding:6px 0"><b style="min-width:2.2em;white-space:nowrap">${(ml/1000).toFixed(1).replace('.',',')} L</b><span style="font-size:17px;color:var(--ink)">À boire${P.rav.length?' jusqu\'au 1er ravito':''} <span class="small">soit ${(ml/500).toFixed(1).replace('.',',')} flasque(s) de 500 ml${dkN?`, dont ${String(dkN).replace('.',',')} de boisson glucidée (${Math.round(dkG)} g)`:''}</span></span></div>
+  <div class="small">Glucides : ${Math.round(kn)} g${miss.length?' comptés, sans '+esc(miss.map(p=>p.n.toLowerCase()).join(' ni '))+' (grammes à saisir dans Profil coureur)':` soit ${Math.round(kn/(P.T/3600))} g/h, cible ${A.carbs} g/h`}.${nHi>nEat?` Si tu finis en ${fmtT(hi)}, il faut ${nHi} prises : ajoute ${Array.from({length:nHi-nEat},(_,k)=>'1 '+esc(cy[(nEat+k)%cy.length].n.toLowerCase())).join(' + ')} en secours.`:''}</div></div>`:'';
  el.innerHTML=`
  <div class="kpis">
   <div class="kpi"><span>Temps visé</span><b>${fmtT(P.T)}</b><span>en mouvement ${fmtT(P.T-P.ravT-P.pauseT)} · fourchette ${fmtT(lo)} – ${fmtT(hi)}</span></div>
@@ -352,8 +370,9 @@ function renderPlan(){
   <div class="kpi"><span>Temps marché</span><b>${Math.round(walkT/P.T*100)} %</b><span>${fmtT(walkT)} · ${(P.walkD/1000).toFixed(1)} km au-dessus de ${A.walkG} %</span></div>
   ${(()=>{const m=P.rav.filter(r=>r.mg!=null);if(!m.length)return'';const w=m.reduce((a,b)=>a.mg<b.mg?a:b);return`<div class="kpi"><span>Marge mini barrières</span><b style="color:${w.mg<1800?'var(--c-w)':'inherit'}">${w.mg<0?'-':''}${fmtT(Math.abs(w.mg))}</b><span>au km ${(w.d/1000).toFixed(0)} (BH ${clk(w.bh)}) · arrivée ${clk(P.start+P.T)}</span></div>`})()}
   <div class="kpi"><span>Arrêts prévus</span><b>${Math.round((P.ravT+P.pauseT)/60)} min</b><span>${P.rav.length} ravito${P.rav.length>1?'s':''} ${Math.round(P.ravT/60)} min · imprévus ${Math.round(P.pauseT/60)} min</span></div>
-  <div class="kpi"><span>Nutrition</span><b>${Math.round(A.carbs*P.T/3600)} g</b><span>${nEat} prises · ${(A.water*P.T/3600/1000).toFixed(1)} L à boire</span></div>
+  <div class="kpi"><span>Nutrition (cible)</span><b>${Math.round(A.carbs*P.T/3600)} g</b><span>${nEat} prises · ${(A.water*P.T/3600/1000).toFixed(1)} L à boire</span></div>
  </div>
+ ${packH}
  <canvas id="prof" aria-label="Profil altimétrique coloré par type de tronçon"></canvas>
  <div class="leg">${CLS.map(c=>`<span><i style="background:${c.c}"></i>${c.n}</span>`).join('')}<span><i style="background:var(--ink);height:3px"></i>allure cible</span></div>
  <div class="row" style="margin:12px 0">
@@ -412,7 +431,7 @@ function cuePoints(){
   const lbl=s.act==='MARCHE'?'MARCHE '+(s.g>0?'+'+Math.round(s.g)+'%':''):(s.k==='dr'||s.k==='d'?'DESC '+fmtP(s.pace):'COURS '+fmtP(s.pace));
   if(prev&&prev.act===s.act&&Math.abs(prev.pace-s.pace)<20)return;
   cp.push({d:s.d0,name:short(lbl),type:s.act==='MARCHE'?'Danger':'Generic',note:`${CLS.find(c=>c.k===s.k).n} ${(s.L/1000).toFixed(1)}km ${s.g.toFixed(0)}% allure ${fmtP(s.pace)} FC ${s.hr}`})});
- for(const e of P.ev){if(e.type==='drink'&&(P.ev.length>80||S.opt.xDrink===false)||e.type==='eat'&&S.opt.xEat===false||e.t===0)continue;cp.push({d:e.d,name:short(e.type==='eat'?'MANGE '+Math.round(ath().carbs*ath().eat/60)+'g':e.type==='drink'?'BOIS':'RAVITO '+(e.txt.match(/Ravito (\w)/)||['',''])[1].toUpperCase()),type:e.type==='eat'?'Food':e.type==='drink'?'Water':'Food',note:e.txt})}
+ for(const e of P.ev){if(e.type==='drink'&&(P.ev.length>80||S.opt.xDrink===false)||e.type==='eat'&&S.opt.xEat===false||e.t===0)continue;cp.push({d:e.d,name:short(e.type==='eat'?e.pr?e.pr.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'MANGE '+Math.round(ath().carbs*ath().eat/60)+'g':e.type==='drink'?'BOIS':'RAVITO '+(e.txt.match(/Ravito (\w)/)||['',''])[1].toUpperCase()),type:e.type==='eat'?'Food':e.type==='drink'?'Water':'Food',note:e.txt})}
  cp.sort((a,b)=>a.d-b.d);
  return cp.map(p=>{const i=Math.min(rs.length-1,Math.round(p.d/20));return{...p,lat:rs[i].lat,lon:rs[i].lon,e:rs[i].es,t:plan.tArr[i]}})}
 function exportFile(kind){
@@ -441,7 +460,7 @@ ${cps.map(p=>`<wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.
   const rows=[['troncon','km_debut','km_fin','type','longueur_km','pente_%','D+','D-','consigne','allure_min_km','FC','duree','passage']].concat(P.segs.map(s=>[s.ix+1,(s.d0/1000).toFixed(2),(s.d1/1000).toFixed(2),CLS.find(c=>c.k===s.k).n,(s.L/1000).toFixed(2),s.g.toFixed(1),Math.round(s.up),Math.round(s.dn),s.act,fmtP(s.pace),s.hr,fmtT(s.dt),fmtT(s.t1)]));
   give(base+'_troncons.csv',rows.map(r=>r.join(';')).join('\n'),'text/csv');return}
  if(kind==='band'){
-  const tx=[`${c.name||'Course'} — objectif ${fmtT(P.T)}`,''].concat(P.segs.map(s=>`km ${(s.d0/1000).toFixed(1).padStart(5)}  ${s.act.padEnd(6)} ${fmtP(s.pace).padStart(6)}/km  ${(s.g>0?'+':'')+s.g.toFixed(0)}%  → ${fmtT(s.t1)}`)).concat(['','Nutrition :'],P.ev.filter(e=>e.type!=='drink').map(e=>`${fmtT(e.t)} km ${(e.d/1000).toFixed(1)} ${e.txt}`)).join('\n');
+  const tx=[`${c.name||'Course'} — objectif ${fmtT(P.T)}`,''].concat(P.segs.map(s=>`km ${(s.d0/1000).toFixed(1).padStart(5)}  ${s.act.padEnd(6)} ${fmtP(s.pace).padStart(6)}/km  ${(s.g>0?'+':'')+s.g.toFixed(0)}%  → ${fmtT(s.t1)}`)).concat(P.pack.length?['','À emporter :',...P.pack.map(p=>`${p.q} × ${p.n}`)]:[],['','Nutrition :'],P.ev.filter(e=>e.type!=='drink').map(e=>`${fmtT(e.t)} km ${(e.d/1000).toFixed(1)} ${e.txt}`)).join('\n');
   give(base+'_bande.txt',tx,'text/plain')}}
 function alertBox(m){$('#dlgT').textContent='Info';$('#dlgTx').value=m;$('#dlg').showModal()}
 $('#dlgClose').onclick=()=>$('#dlg').close();
@@ -582,9 +601,9 @@ function drawCal(){
  x.fillStyle=col('--ink');x.fillText('— modèle actuel du profil   ● mesures par pente (min/km)',pl,16)}
 
 /* ---------- profil coureur ---------- */
-const F=['name','vo2','hill','endu','hrmax','climbF','walkG','vam','descA','descB','fat','hrFlat','hrClimb','carbs','eat','water','drink','salt','ravL','ravS','ravC','pauseH'];
-function fillAth(){const A=ath();F.forEach(k=>$('#f_'+k).value=A[k]??'');$('#f_flat').value=fmtP(A.flat);$('#athMsg').textContent=''}
-function readAth(){const A=ath();F.forEach(k=>{const v=$('#f_'+k).value;A[k]=k==='name'?v.trim()||'Coureur':(v===''?'':num(v))});const p=parseP($('#f_flat').value);if(isFinite(p)&&p>150)A.flat=p;
+const F=['name','vo2','hill','endu','hrmax','climbF','walkG','vam','descA','descB','fat','hrFlat','hrClimb','carbs','eat','water','drink','salt','dkN','dkG','ravL','ravS','ravC','pauseH'];
+function fillAth(){const A=ath();F.forEach(k=>$('#f_'+k).value=A[k]??'');$('#f_flat').value=fmtP(A.flat);$('#f_cyc').value=A.cyc||'';$('#athMsg').textContent=''}
+function readAth(){const A=ath();F.forEach(k=>{const v=$('#f_'+k).value;A[k]=k==='name'?v.trim()||'Coureur':(v===''?'':num(v))});const p=parseP($('#f_flat').value);if(isFinite(p)&&p>150)A.flat=p;A.cyc=$('#f_cyc').value.trim();
  for(const k of['climbF','walkG','vam','descA','descB','fat','carbs','eat','water','drink','ravL','ravS','ravC','pauseH'])if(!isFinite(A[k])||A[k]==='')A[k]=seed().ath[0][k]}
 function fillSelects(){
  const o=S.ath.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
