@@ -456,10 +456,10 @@ ${cps.map(p=>`<CoursePoint><Name>${esc(p.name)}</Name><Time>${iso(p.t)}</Time><P
  if(kind==='gpx'){
   const tx=`<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Strategie allure trail" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><name>ALERTES ${esc(c.name||'Course')}</name></metadata>
+<metadata><name>${esc(c.name||'Course')} ALERTES</name></metadata>
 ${cps.map(p=>`<wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele><name>${esc(p.name)}</name><sym>${p.type==='Danger'?'Danger Area':p.type==='Water'?'Drinking Water':p.type==='Food'?'Restaurant':'Flag, Blue'}</sym><type>${p.type}</type></wpt>`).join('\n')}
-<trk><name>ALERTES ${esc(c.name||'Course')}</name><trkseg>${pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele></trkpt>`).join('\n')}</trkseg></trk></gpx>`;
-  give(base+'_strategie.gpx',tx,'application/gpx+xml');return}
+<trk><name>${esc(c.name||'Course')} ALERTES</name><trkseg>${pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele></trkpt>`).join('\n')}</trkseg></trk></gpx>`;
+  give((c.name||'course').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()+' ALERTES.gpx',tx,'application/gpx+xml');return}
  if(kind==='csv'){
   const rows=[['troncon','km_debut','km_fin','type','longueur_km','pente_%','D+','D-','consigne','allure_min_km','FC','duree','passage']].concat(P.segs.map(s=>[s.ix+1,(s.d0/1000).toFixed(2),(s.d1/1000).toFixed(2),CLS.find(c=>c.k===s.k).n,(s.L/1000).toFixed(2),s.g.toFixed(1),Math.round(s.up),Math.round(s.dn),s.act,fmtP(s.pace),s.hr,fmtT(s.dt),fmtT(s.t1)]));
   give(base+'_troncons.csv',rows.map(r=>r.join(';')).join('\n'),'text/csv');return}
@@ -635,7 +635,7 @@ const readF=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.
 $('#btnAddCourse').onclick=()=>$('#fileCourse').click();
 $('#fileCourse').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const tr=parseTrack(await readF(f));
  const rs=resample(tr.pts,20).map(p=>({d:p.d,e:+p.e.toFixed(1),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6)}));
- const c={id:uid(),name:tr.name||f.name.replace(/\.\w+$/,''),pts:rs};S.courses.push(c);S.cur.course=c.id;save();fillSelects();syncOpt();renderPlan()}catch(err){alertBox('Import impossible : '+err.message)}e.target.value=''};
+ const fn=f.name.replace(/\.\w+$/,'').replace(/\s*\(\d+\)$/,'').trim(),c={id:uid(),name:!fn||/^(activity|course|export|route|track)?[\s_-]*\d*$/i.test(fn)?tr.name||fn||'Course':fn,pts:rs};S.courses.push(c);S.cur.course=c.id;save();fillSelects();syncOpt();renderPlan()}catch(err){alertBox('Import impossible : '+err.message)}e.target.value=''};
 $('#btnAddAct').onclick=()=>$('#fileAct').click();
 $('#fileAct').onchange=async e=>{const A=ath();let ok=0,msg=[];for(const f of e.target.files){try{const tr=parseTrack(await readF(f));if(!tr.name)tr.name=f.name.replace(/\.\w+$/,'');A.cal.push(calibrate(tr,A));ok++}catch(err){msg.push(f.name+' : '+err.message)}}
  save();renderCal();$('#calMsg').textContent=`${ok} sortie(s) analysée(s).`+(msg.length?' '+msg.join(' · '):'');e.target.value=''};
