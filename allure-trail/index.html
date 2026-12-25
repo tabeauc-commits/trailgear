@@ -189,7 +189,7 @@ legend{font:700 20px "Barlow Condensed",sans-serif;padding:0 6px}
   <p><b>Nutrition.</b> Les prises sont placées à intervalle régulier, puis décalées au début d'une portion marchée si l'une tombe à moins de 8 min — on mange mieux en marchant.</p>
   <p><b>Score d'exécution.</b> Sur 100 : respect des allures (50 pts, écart moyen par tronçon, 0 pt à 25 % d'écart), respect des plafonds FC (35 pts, crédit partiel jusqu'à 15 bpm au-dessus), gestion de fin de sortie (15 pts, pleine note sous 3 % de dérive sur le plat). Les tronçons anormaux sont exclus.</p>
   <p><b>Analyse après la sortie.</b> Dans le plan, « + Sortie réalisée » charge ton TCX/GPX : le plan est rejoué sur ta trace réelle (pour que la distance et le dénivelé soient comparables), puis l'outil donne l'écart par tronçon et par terrain, le cardio face aux plafonds, la dérive de fin de sortie, les auto-pauses détectées, et une calibration de la sortie que tu peux ajouter au profil.</p>
-  <p><b>Montre.</b> L'export TCX contient la trace et des points de parcours (« MARCHE 14:00 », « COURS 6:45 », « GEL BOOST »…). Importé comme parcours dans Garmin Connect et envoyé à la montre, chaque point déclenche une alerte à l'approche pendant la navigation. Garmin coupe les noms à ~15 caractères ; l'import des points dépend du modèle de montre : teste sur une sortie avant la course.</p>
+  <p><b>Montre.</b> Utilise l'export GPX : il contient la trace et des points de parcours (« MARCHE 17 » = marche, pente de 17 % ; « COURS 6:45 » ; « TROT 10:40 » = course lente ; « GEL BOOST »). Sur Android, enregistre le fichier, ouvre-le depuis le gestionnaire de fichiers avec Connect, enregistre le parcours puis envoie-le à la montre. Import vérifié le 25/12/26 avec un GPX ; le TCX a été refusé par l'appli. Les noms font 10 caractères au plus. L'annonce des points dépend du modèle de montre : teste sur une sortie avant la course.</p>
   <p class="small">Le profil « Cyril » est calibré sur le TCX du Monédières Trail (25/04/26 : 30,4 km, 4h18 en mouvement) ; VO2max Garmin 48 et zones FC Strava. Les repères J-30 et Druides restent dans la liste, décochés. Ce sont des repères de tendance, à recalibrer avec tes propres exports.</p>
  </div>
 </section>
@@ -376,7 +376,7 @@ function renderPlan(){
  <canvas id="prof" aria-label="Profil altimétrique coloré par type de tronçon"></canvas>
  <div class="leg">${CLS.map(c=>`<span><i style="background:${c.c}"></i>${c.n}</span>`).join('')}<span><i style="background:var(--ink);height:3px"></i>allure cible</span></div>
  <div class="row" style="margin:12px 0">
-  <button class="pri" id="xTcx">Parcours montre (.tcx)</button><button id="xGpx">Parcours + alertes (.gpx)</button><button id="xCsv">Tableau (.csv)</button><button id="xBand">Bande d'allure (texte)</button>
+  <button class="pri" id="xGpx">Parcours montre + alertes (.gpx)</button><button id="xTcx">Autre format (.tcx)</button><button id="xCsv">Tableau (.csv)</button><button id="xBand">Bande d'allure (texte)</button>
  </div>
  <div class="row small" style="margin:-4px 0 12px;gap:16px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xEat" style="width:20px;min-height:20px" ${S.opt.xEat!==false?'checked':''}> alertes manger sur la montre</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xDrink" style="width:20px;min-height:20px" ${S.opt.xDrink!==false?'checked':''}> alertes boire</label></div>
  <h2>Tronçons</h2>
@@ -425,20 +425,23 @@ async function give(name,text,mime){
  try{const u=URL.createObjectURL(new Blob([text],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}catch(e){}
  $('#dlgT').textContent=name;$('#dlgTx').value=text;$('#dlg').showModal()}
 const short=s=>s.slice(0,15);
+// noms d'alerte : 10 caractères maximum, sans accent
+const tag=s=>{let w=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/\s+/).filter(x=>!/^(DE|DU|DES|LA|LE|AUX?|A|ET|&)$/.test(x));while(w.length>1&&w.join(' ').length>10)w.pop();return w.join(' ').slice(0,10)};
+const prodTags=l=>{const t=l.map(p=>tag(p.n));return l.map((p,i)=>{const dup=t.some((x,j)=>j!==i&&x===t[i]&&l[j].n!==p.n);if(!dup)return t[i];const w=p.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/\s+/);return w.length>1?w[0].slice(0,4)+' '+w[w.length-1].slice(0,5):t[i]})};
 function cuePoints(){
- const P=plan,rs=rsOf(course()),cp=[];
+ const P=plan,rs=rsOf(course()),cp=[],pt=prodTags(P.pack),tagOf=p=>pt[P.pack.findIndex(x=>x.n===p.n)]||tag(p.n);
  P.segs.forEach((s,i)=>{const prev=P.segs[i-1];
-  const lbl=s.act==='MARCHE'?'MARCHE '+(s.g>0?'+'+Math.round(s.g)+'%':''):(s.k==='dr'||s.k==='d'?'DESC '+fmtP(s.pace):'COURS '+fmtP(s.pace));
+  const lbl=s.act==='MARCHE'?'MARCHE'+(s.g>0?' '+Math.round(s.g):''):(s.k==='dr'||s.k==='d'?'DESC '+fmtP(s.pace):(s.pace>=599.5?'TROT ':'COURS ')+fmtP(s.pace));
   if(prev&&prev.act===s.act&&Math.abs(prev.pace-s.pace)<20)return;
-  cp.push({d:s.d0,name:short(lbl),type:s.act==='MARCHE'?'Danger':'Generic',note:`${CLS.find(c=>c.k===s.k).n} ${(s.L/1000).toFixed(1)}km ${s.g.toFixed(0)}% allure ${fmtP(s.pace)} FC ${s.hr}`})});
- for(const e of P.ev){if(e.type==='drink'&&(P.ev.length>80||S.opt.xDrink===false)||e.type==='eat'&&S.opt.xEat===false||e.t===0)continue;cp.push({d:e.d,name:short(e.type==='eat'?e.pr?e.pr.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'MANGE '+Math.round(ath().carbs*ath().eat/60)+'g':e.type==='drink'?'BOIS':'RAVITO '+(e.txt.match(/Ravito (\w)/)||['',''])[1].toUpperCase()),type:e.type==='eat'?'Food':e.type==='drink'?'Water':'Food',note:e.txt})}
+  cp.push({d:s.d0,name:lbl.slice(0,10),type:s.act==='MARCHE'?'Danger':'Generic',note:`${CLS.find(c=>c.k===s.k).n} ${(s.L/1000).toFixed(1)}km ${s.g.toFixed(0)}% allure ${fmtP(s.pace)} FC ${s.hr}`})});
+ for(const e of P.ev){if(e.type==='drink'&&(P.ev.length>80||S.opt.xDrink===false)||e.type==='eat'&&S.opt.xEat===false||e.t===0)continue;cp.push({d:e.d,name:(e.type==='eat'?e.pr?tagOf(e.pr):'MANGE '+Math.round(ath().carbs*ath().eat/60)+'g':e.type==='drink'?'BOIS':'RAVITO '+(e.txt.match(/Ravito (\w)/)||['',''])[1].toUpperCase()).slice(0,10),type:e.type==='eat'?'Food':e.type==='drink'?'Water':'Food',note:e.txt})}
  cp.sort((a,b)=>a.d-b.d);
  return cp.map(p=>{const i=Math.min(rs.length-1,Math.round(p.d/20));return{...p,lat:rs[i].lat,lon:rs[i].lon,e:rs[i].es,t:plan.tArr[i]}})}
 function exportFile(kind){
  const c=course(),rs=rsOf(c),P=plan,base=(c.name||'course').replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')||'course';
  const hasGeo=isFinite(rs[0].lat);
  if((kind==='tcx'||kind==='gpx')&&!hasGeo){alertBox('Ce profil n\'a pas de coordonnées GPS : export montre impossible.');return}
- const t0=Date.UTC(2027,0,1,7,0,0)/1000,iso=s=>new Date((t0+s)*1000).toISOString().replace('.000','');
+ const t0=Date.UTC(2026,0,1,7,0,0)/1000,iso=s=>new Date((t0+s)*1000).toISOString().replace('.000','');
  const step=Math.max(1,Math.round(rs.length/3000)),pts=rs.filter((p,i)=>i%step===0||i===rs.length-1);
  const cps=cuePoints();
  if(kind==='tcx'){
@@ -453,8 +456,9 @@ ${cps.map(p=>`<CoursePoint><Name>${esc(p.name)}</Name><Time>${iso(p.t)}</Time><P
  if(kind==='gpx'){
   const tx=`<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Strategie allure trail" xmlns="http://www.topografix.com/GPX/1/1">
-${cps.map(p=>`<wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele><name>${esc(p.name)}</name><desc>${esc(p.note)}</desc><sym>${p.type==='Danger'?'Danger Area':p.type==='Water'?'Drinking Water':p.type==='Food'?'Restaurant':'Flag, Blue'}</sym></wpt>`).join('\n')}
-<trk><name>${esc(c.name||'Course')}</name><trkseg>${pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele></trkpt>`).join('\n')}</trkseg></trk></gpx>`;
+<metadata><name>ALERTES ${esc(c.name||'Course')}</name></metadata>
+${cps.map(p=>`<wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele><name>${esc(p.name)}</name><sym>${p.type==='Danger'?'Danger Area':p.type==='Water'?'Drinking Water':p.type==='Food'?'Restaurant':'Flag, Blue'}</sym><type>${p.type}</type></wpt>`).join('\n')}
+<trk><name>ALERTES ${esc(c.name||'Course')}</name><trkseg>${pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.e.toFixed(1)}</ele></trkpt>`).join('\n')}</trkseg></trk></gpx>`;
   give(base+'_strategie.gpx',tx,'application/gpx+xml');return}
  if(kind==='csv'){
   const rows=[['troncon','km_debut','km_fin','type','longueur_km','pente_%','D+','D-','consigne','allure_min_km','FC','duree','passage']].concat(P.segs.map(s=>[s.ix+1,(s.d0/1000).toFixed(2),(s.d1/1000).toFixed(2),CLS.find(c=>c.k===s.k).n,(s.L/1000).toFixed(2),s.g.toFixed(1),Math.round(s.up),Math.round(s.dn),s.act,fmtP(s.pace),s.hr,fmtT(s.dt),fmtT(s.t1)]));
